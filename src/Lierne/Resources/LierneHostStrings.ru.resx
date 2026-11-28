@@ -20,6 +20,10 @@
   <data name="lattice.options.failed" xml:space="preserve"><value>Не удалось открыть документ параметров.</value></data>
   <data name="pin" xml:space="preserve"><value>Закрепить</value></data>
   <data name="unpin" xml:space="preserve"><value>Открепить</value></data>
+  <data name="pinPanel" xml:space="preserve"><value>Закрепить панель</value></data>
+  <data name="unpinPanel" xml:space="preserve"><value>Открепить панель</value></data>
+  <data name="collapsePanel" xml:space="preserve"><value>Свернуть панель</value></data>
+  <data name="expandPanel" xml:space="preserve"><value>Развернуть панель</value></data>
   <data name="close" xml:space="preserve"><value>Закрыть</value></data>
   <data name="closeAll" xml:space="preserve"><value>Закрыть все</value></data>
   <data name="closeOthers" xml:space="preserve"><value>Закрыть остальные</value></data>

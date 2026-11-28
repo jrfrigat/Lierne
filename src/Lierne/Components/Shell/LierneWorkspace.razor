@@ -23,7 +23,8 @@ else
                                 UseTabContextMenu="@UseTabContextMenu"
                                 TabLabelTemplate="_dockTabLabelTemplate"
                                 ContentTemplate="_dockContentTemplate"
-                                GroupLabel="GroupLabel">
+                                GroupLabel="GroupLabel"
+                                @attributes="SideDockAttributes">
                 <TabMarkerTemplate Context="item">
                     @{
                         var entry = Entry(item.Key);
@@ -52,6 +53,40 @@ else
 }
 
 @code {
+    private RenderFragment<LierneSidePanelContext> DefaultSideActions => context => @<text>
+        @{
+            var pinLabel = HostLabel(context.Pinned ? "unpinPanel" : "pinPanel");
+            var collapseLabel = HostLabel("collapsePanel");
+        }
+        <FlareIconButton Size="FlareSize.Xs"
+                         Variant="ButtonVariant.Text"
+                         Icon="FlareIcons.PushPin"
+                         AriaLabel="@pinLabel"
+                         Tooltip="@pinLabel"
+                         aria-pressed="@(context.Pinned ? "true" : "false")"
+                         OnClick="context.TogglePin" />
+        <FlareIconButton Size="FlareSize.Xs"
+                         Variant="ButtonVariant.Text"
+                         Icon="@(context.Region == LierneToolRegion.Left ? FlareIcons.ChevronLeft : FlareIcons.ChevronRight)"
+                         AriaLabel="@collapseLabel"
+                         Tooltip="@collapseLabel"
+                         OnClick="context.ToggleCollapse" />
+    </text>;
+
+    private RenderFragment<LierneSidePanelContext> DefaultSideRail => context => @<text>
+        @{
+            var label = $"{HostLabel(context.Collapsed ? "expandPanel" : "collapsePanel")} {context.Title}";
+            var pointRight = (context.Region == LierneToolRegion.Left) == context.Collapsed;
+        }
+        <FlareIconButton Size="FlareSize.Xs"
+                         Variant="ButtonVariant.Text"
+                         Icon="@(pointRight ? FlareIcons.ChevronRight : FlareIcons.ChevronLeft)"
+                         AriaLabel="@label"
+                         Tooltip="@label"
+                         aria-expanded="@(context.Collapsed ? "false" : "true")"
+                         OnClick="context.ToggleCollapse" />
+    </text>;
+
     private RenderFragment<DockItem> TabLabel => item => @<text>
         @{
             var entry = Entry(item.Key);

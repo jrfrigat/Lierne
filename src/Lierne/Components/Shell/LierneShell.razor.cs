@@ -48,6 +48,26 @@ public partial class LierneShell : IDisposable
     [Parameter]
     public bool UseTabContextMenu { get; set; }
 
+    /// <summary>Enables pin, collapse and overlay controls for the side regions.</summary>
+    [Parameter]
+    public bool EnableSidePanels { get; set; }
+
+    /// <summary>Chooses the edge that carries the tabs of each side group.</summary>
+    [Parameter]
+    public TabStripPlacement SideTabStripPlacement { get; set; }
+
+    /// <summary>Replaces the default controls inside each expanded side region.</summary>
+    [Parameter]
+    public RenderFragment<LierneSidePanelContext>? SidePanelActions { get; set; }
+
+    /// <summary>Replaces the default reveal control in each side rail.</summary>
+    [Parameter]
+    public RenderFragment<LierneSidePanelContext>? SidePanelRail { get; set; }
+
+    /// <summary>Supplies initial side states when no workspace layout has been saved.</summary>
+    [Parameter]
+    public Func<LierneToolRegion, LiernePanelState?>? InitialSidePanelState { get; set; }
+
     /// <summary>Gets or sets a host command bar that replaces <see cref="LierneCommandBar"/>.</summary>
     [Parameter]
     public RenderFragment? CommandBarContent { get; set; }

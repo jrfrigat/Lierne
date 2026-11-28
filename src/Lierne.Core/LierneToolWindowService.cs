@@ -22,12 +22,23 @@ public sealed class LierneToolWindowService : ILierneToolWindowService
     /// <inheritdoc />
     public event Action? Changed;
 
+    internal event Action<ToolWindowId>? Shown;
+
     /// <inheritdoc />
     public IReadOnlyList<LierneToolWindowInstance> ToolWindows =>
         _snapshot ??= Array.AsReadOnly(_windows.Values.ToArray());
 
     /// <inheritdoc />
-    public LierneResult Show(ToolWindowId toolWindow) => SetVisible(toolWindow, true);
+    public LierneResult Show(ToolWindowId toolWindow)
+    {
+        if (IsVisible(toolWindow))
+        {
+            Shown?.Invoke(toolWindow);
+            return LierneResult.Ok;
+        }
+
+        return SetVisible(toolWindow, true);
+    }
 
     /// <inheritdoc />
     public LierneResult Hide(ToolWindowId toolWindow) => SetVisible(toolWindow, false);

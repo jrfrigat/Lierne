@@ -50,6 +50,7 @@ public static class LierneServiceCollectionExtensions
         services.AddScoped<ILierneDocumentService, LierneDocumentService>();
         services.AddScoped<ILierneToolWindowService, LierneToolWindowService>();
         services.AddScoped<LiernePanelService>();
+        services.AddScoped<LierneSidePanelService>();
         services.AddScoped<IPanelService>(provider =>
             provider.GetRequiredService<LiernePanelService>());
         services.AddScoped<ISettingsStore, LierneSettingsStore>();

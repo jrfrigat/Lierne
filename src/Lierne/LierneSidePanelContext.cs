@@ -1,0 +1,18 @@
+using Microsoft.AspNetCore.Components;
+
+namespace Lierne;
+
+/// <summary>Lets a host draw controls for a side region or its collapsed rail.</summary>
+/// <param name="Region">The region that contains the tools or documents.</param>
+/// <param name="Title">The title of the selected item in the region.</param>
+/// <param name="Pinned">Whether the expanded region reserves space beside the editor.</param>
+/// <param name="Collapsed">Whether the region is currently represented by its rail.</param>
+/// <param name="TogglePin">Pins the region or returns it to the collapsed rail.</param>
+/// <param name="ToggleCollapse">Expands a collapsed region or returns it to its rail.</param>
+public sealed record LierneSidePanelContext(
+    LierneToolRegion Region,
+    string Title,
+    bool Pinned,
+    bool Collapsed,
+    EventCallback TogglePin,
+    EventCallback ToggleCollapse);

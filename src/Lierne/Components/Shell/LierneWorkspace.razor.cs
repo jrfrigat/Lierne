@@ -12,12 +12,7 @@ namespace Lierne;
 /// <summary>Hosts the dockable documents and tool panels of a Lierne workspace.</summary>
 public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 {
-    private readonly Dictionary<LierneToolRegion, LiernePanelState> _panels = new()
-    {
-        [LierneToolRegion.Left] = new(270),
-        [LierneToolRegion.Right] = new(280),
-        [LierneToolRegion.Bottom] = new(150)
-    };
+    private IReadOnlyDictionary<LierneToolRegion, LiernePanelState> PanelStates => SidePanels.States;
     private readonly Dictionary<LierneDockLocation, string?> _selection = new()
     {
         [LierneDockLocation.Main] = null,
@@ -137,6 +132,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         Localizer.Changed += OnLocalizerChanged;
         State.Changed += OnStateChanged;
         Shortcuts.Changed += OnShortcutsChanged;
+        InitializeSidePanels();
         InitializePersistence();
         InitializeDocumentSelection();
         _visibleTools = [.. ToolWindows.ToolWindows.Where(tool => tool.Visible).Select(tool => tool.Id.Value)];
@@ -229,6 +225,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 
         Panels.Changed -= OnPanelsChanged;
         ToolWindows.Changed -= OnToolWindowsChanged;
+        DisposeSidePanels();
         Localizer.Changed -= OnLocalizerChanged;
         State.Changed -= OnStateChanged;
         Shortcuts.Changed -= OnShortcutsChanged;
@@ -308,9 +305,11 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     internal void ApplyLayout(LierneWorkspaceLayout layout)
     {
         _restoredFractions = layout.Splits;
-        _panels[LierneToolRegion.Left] = CoercePanel(layout.Left, _panels[LierneToolRegion.Left]);
-        _panels[LierneToolRegion.Right] = CoercePanel(layout.Right, _panels[LierneToolRegion.Right]);
-        _panels[LierneToolRegion.Bottom] = CoercePanel(layout.Bottom, _panels[LierneToolRegion.Bottom]);
+        SidePanels.Store(LierneToolRegion.Left,
+            PersistentSidePanel(CoercePanel(layout.Left, PanelStates[LierneToolRegion.Left])));
+        SidePanels.Store(LierneToolRegion.Right,
+            PersistentSidePanel(CoercePanel(layout.Right, PanelStates[LierneToolRegion.Right])));
+        SidePanels.Store(LierneToolRegion.Bottom, CoercePanel(layout.Bottom, PanelStates[LierneToolRegion.Bottom]));
         foreach (var (location, key) in layout.Documents ?? [])
         {
             if (Enum.IsDefined(location) && (key is null || FindDocument(key)?.Location == location))
@@ -332,6 +331,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         }
 
         SyncSelection();
+        SidePanels.NotifyChanged();
     }
 
     private static LiernePanelState CoercePanel(LiernePanelState? saved, LiernePanelState fallback) =>
@@ -457,7 +457,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
             additional ?? placements,
             tools,
             Catalog.ToolWindows,
-            _panels,
+            PanelStates,
             _selection,
             Localizer.Get,
             HostLabel("start"),
@@ -497,6 +497,17 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         if (active is not null && (active.Id != _lastActiveId || active.Location != _lastActiveLocation))
         {
             _selection[active.Location] = active.Id;
+            if (_workspaceReady)
+            {
+                if (active.Location == LierneDockLocation.Left)
+                {
+                    RevealSidePanel(LierneToolRegion.Left);
+                }
+                else if (active.Location == LierneDockLocation.Right)
+                {
+                    RevealSidePanel(LierneToolRegion.Right);
+                }
+            }
         }
 
         _lastActiveId = active?.Id;
@@ -785,9 +796,9 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         {
             var region = LierneDockLayoutAdapter.ToolRegionOf(change.Previous, change.TargetKey) ??
                 Panels.Get(panel)?.Region;
-            if (region is { } selectedRegion && _panels[selectedRegion].ToolKey != panel.Value)
+            if (region is { } selectedRegion && PanelStates[selectedRegion].ToolKey != panel.Value)
             {
-                _panels[selectedRegion] = _panels[selectedRegion] with { ToolKey = panel.Value };
+                SidePanels.Store(selectedRegion, PanelStates[selectedRegion] with { ToolKey = panel.Value });
                 return true;
             }
         }
@@ -892,12 +903,12 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     private bool SetSize(LierneToolRegion region, double size)
     {
         var rounded = Math.Round(Math.Clamp(size, 120, 32768));
-        if (Math.Abs(rounded - _panels[region].Size) < 1)
+        if (Math.Abs(rounded - PanelStates[region].Size) < 1)
         {
             return false;
         }
 
-        _panels[region] = _panels[region] with { Size = (int)rounded };
+        SidePanels.Store(region, PanelStates[region] with { Size = (int)rounded });
         return true;
     }
 
@@ -1017,7 +1028,8 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
                 }
 
                 var region = Panels.Get(tool.Id)?.Region ?? tool.Region;
-                _panels[region] = _panels[region] with { ToolKey = tool.Id.Value };
+                SidePanels.Store(region, PanelStates[region] with { ToolKey = tool.Id.Value });
+                RevealSidePanel(region);
             }
         }
 
@@ -1064,9 +1076,9 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     private LierneWorkspaceLayout CaptureWorkspace() => new()
     {
         Documents = new Dictionary<LierneDockLocation, string?>(_selection),
-        Left = _panels[LierneToolRegion.Left],
-        Right = _panels[LierneToolRegion.Right],
-        Bottom = _panels[LierneToolRegion.Bottom],
+        Left = PersistentSidePanel(PanelStates[LierneToolRegion.Left]),
+        Right = PersistentSidePanel(PanelStates[LierneToolRegion.Right]),
+        Bottom = PanelStates[LierneToolRegion.Bottom],
         Panels = ToolWindows.ToolWindows
             .Select(tool => Panels.Get(tool.Id) is { } placement
                 ? placement with { Visible = tool.Visible }
