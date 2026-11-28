@@ -169,6 +169,7 @@ public sealed class LierneHostPlugin : ILiernePlugin
             30,
             typeof(LierneSettingsTransferSettingsPage),
             LierneSettingsGroup.General));
+        LierneHostSettingsTransfer.Register(builder);
         builder.AddStrings(new LierneStringCatalog("lattice", LierneHostStrings.ResourceManager));
     }
 

@@ -89,7 +89,14 @@ public sealed record SettingsTransferDescriptor(
     string Section,
     StringKey Title,
     Func<IServiceProvider, JsonNode?> Export,
-    Func<IServiceProvider, JsonNode?, LierneResult> Import);
+    Func<IServiceProvider, JsonNode?, LierneResult> Import)
+{
+    /// <summary>Reads the section when the caller uses asynchronous settings transfer.</summary>
+    public Func<IServiceProvider, CancellationToken, ValueTask<JsonNode?>>? ExportAsync { get; init; }
+
+    /// <summary>Applies or restores the section when the caller uses asynchronous settings transfer.</summary>
+    public Func<IServiceProvider, JsonNode?, CancellationToken, ValueTask<LierneResult>>? ImportAsync { get; init; }
+}
 
 /// <summary>Owns the command shortcuts and the user overrides.</summary>
 public interface ILierneShortcutService

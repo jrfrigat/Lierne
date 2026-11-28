@@ -3,21 +3,19 @@ using System.Text.Json.Nodes;
 
 namespace Lierne;
 
-/// <summary>
-/// Builds the JSON document that carries the plugin settings sections and applies such a document
-/// back to the plugins.
-/// </summary>
+/// <summary>Identifies a section present in an imported file and its local title, when supported.</summary>
+/// <param name="Section">The stable section id stored in the file.</param>
+/// <param name="Title">The title for an installed section, or null when the section is unavailable.</param>
+public sealed record SettingsTransferSectionInfo(string Section, StringKey? Title);
+
+/// <summary>Exports named settings sections and restores the selected sections from a file.</summary>
 /// <remarks>
-/// The document has the shape
-/// <c>{ "format": "lattice.settings", "version": 1, "sections": { "&lt;section id&gt;": ... } }</c>.
-/// The envelope and the validation belong to Lierne; the value of each section belongs to the plugin
-/// that declared it. An import snapshots every participating section before it applies anything, so a
-/// failure can restore the values already changed by the same document. A failed restoration is
-/// reported separately.
+/// The lattice.settings version 1 envelope is shared by synchronous and asynchronous callers.
+/// Import snapshots the selected sections so it can restore them if any selected section fails.
 /// </remarks>
 public sealed class LierneSettingsTransfer
 {
-    /// <summary>The value of the document <c>format</c> property.</summary>
+    /// <summary>The value of the document format property.</summary>
     public const string FormatName = "lattice.settings";
 
     /// <summary>The document format version this host reads and writes.</summary>
@@ -26,36 +24,101 @@ public sealed class LierneSettingsTransfer
     private static readonly JsonSerializerOptions SerializerOptions =
         new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
-    private readonly LiernePluginCatalog _catalog;
-
-    /// <summary>Creates the transfer over the composed plugins.</summary>
+    /// <summary>Creates the transfer over the composed plugins and their declared settings.</summary>
     /// <param name="catalog">The composed plugin catalog.</param>
     public LierneSettingsTransfer(LiernePluginCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        _catalog = catalog;
+        var declaredIds = catalog.SettingsTransfers.Select(section => section.Section).ToHashSet(StringComparer.Ordinal);
+        Sections = catalog.SettingsTransfers
+            .Concat(LierneBuiltInSettingsTransfer.DeclaredSettings(catalog)
+                .Where(section => !declaredIds.Contains(section.Section)))
+            .ToArray();
     }
 
-    /// <summary>Gets the sections in plugin order.</summary>
-    public IReadOnlyList<SettingsTransferDescriptor> Sections => _catalog.SettingsTransfers;
+    /// <summary>Gets the installed settings sections in transfer order.</summary>
+    public IReadOnlyList<SettingsTransferDescriptor> Sections { get; }
 
-    /// <summary>Builds the JSON document from the current settings.</summary>
-    /// <param name="services">The application services the sections read their state from.</param>
-    /// <returns>The document text, or a failure that names the section that could not be exported.</returns>
-    public LierneResult<string> Export(IServiceProvider services)
+    /// <summary>Builds a JSON document using the synchronous section handlers.</summary>
+    /// <param name="services">The services supplying the section state.</param>
+    /// <returns>The settings document or a failure.</returns>
+    public LierneResult<string> Export(IServiceProvider services) =>
+        ExportCoreAsync(services, null, false, default).GetAwaiter().GetResult();
+
+    /// <summary>Builds a JSON document containing only the requested sections.</summary>
+    /// <param name="services">The services supplying the section state.</param>
+    /// <param name="selection">The selected section ids, or null to export every installed section.</param>
+    /// <param name="cancellationToken">A token that cancels the export.</param>
+    /// <returns>The settings document or a failure.</returns>
+    public Task<LierneResult<string>> ExportAsync(
+        IServiceProvider services,
+        IReadOnlySet<string>? selection = null,
+        CancellationToken cancellationToken = default) =>
+        ExportCoreAsync(services, selection, true, cancellationToken);
+
+    /// <summary>Reads the section names from a settings document without applying any settings.</summary>
+    /// <param name="json">The document text.</param>
+    /// <returns>The sections in file order, including unavailable sections, or a format failure.</returns>
+    public LierneResult<IReadOnlyList<SettingsTransferSectionInfo>> Inspect(string json)
+    {
+        var parsed = ReadSections(json);
+        if (!parsed.Success)
+        {
+            return LierneResult<IReadOnlyList<SettingsTransferSectionInfo>>.Fail(parsed.ErrorCode!, parsed.ErrorMessage!);
+        }
+
+        var titles = Sections.ToDictionary(section => section.Section, section => section.Title, StringComparer.Ordinal);
+        return LierneResult<IReadOnlyList<SettingsTransferSectionInfo>>.Ok(parsed.Data.EnumerateObject()
+            .Select(section => new SettingsTransferSectionInfo(
+                section.Name,
+                titles.TryGetValue(section.Name, out var title) ? title : null))
+            .ToArray());
+    }
+
+    /// <summary>Validates and applies every section using the synchronous section handlers.</summary>
+    /// <param name="json">The document text.</param>
+    /// <param name="services">The services supplying the section state.</param>
+    /// <returns>The outcome of the import.</returns>
+    public LierneResult Import(string json, IServiceProvider services) =>
+        ImportCoreAsync(json, services, null, false, default).GetAwaiter().GetResult();
+
+    /// <summary>Validates and applies the selected sections, waiting for their persistence and any rollback.</summary>
+    /// <param name="json">The document text.</param>
+    /// <param name="services">The services supplying the section state.</param>
+    /// <param name="selection">The selected ids, or null to require and import every section in the document.</param>
+    /// <param name="cancellationToken">A token that cancels the import.</param>
+    /// <returns>The outcome of the import.</returns>
+    public Task<LierneResult> ImportAsync(
+        string json,
+        IServiceProvider services,
+        IReadOnlySet<string>? selection = null,
+        CancellationToken cancellationToken = default) =>
+        ImportCoreAsync(json, services, selection, true, cancellationToken);
+
+    private async Task<LierneResult<string>> ExportCoreAsync(
+        IServiceProvider services,
+        IReadOnlySet<string>? selection,
+        bool useAsync,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(services);
         var sections = new JsonObject();
-        foreach (var descriptor in _catalog.SettingsTransfers)
+        foreach (var descriptor in Sections)
         {
+            if (selection is not null && !selection.Contains(descriptor.Section))
+            {
+                continue;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                if (descriptor.Export(services) is { } value)
+                if (await CaptureAsync(descriptor, services, useAsync, cancellationToken) is { } value)
                 {
                     sections[descriptor.Section] = value.DeepClone();
                 }
             }
-            catch (Exception exception)
+            catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 return LierneResult<string>.Fail(
                     "lattice.settings.export_failed",
@@ -72,108 +135,54 @@ public sealed class LierneSettingsTransfer
         return LierneResult<string>.Ok(document.ToJsonString(SerializerOptions));
     }
 
-    /// <summary>Validates and applies a settings document.</summary>
-    /// <param name="json">The document text.</param>
-    /// <param name="services">The application services the sections write their state through.</param>
-    /// <returns>The outcome, including a separate error if the previous settings could not be restored.</returns>
-    public LierneResult Import(string json, IServiceProvider services)
+    private async Task<LierneResult> ImportCoreAsync(
+        string json,
+        IServiceProvider services,
+        IReadOnlySet<string>? selection,
+        bool useAsync,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(services);
-        if (string.IsNullOrWhiteSpace(json))
+        var parsed = ReadSections(json);
+        if (!parsed.Success)
         {
-            return LierneResult.Fail(
-                "lattice.settings.empty",
-                "The settings document is empty.");
+            return LierneResult.Fail(parsed.ErrorCode!, parsed.ErrorMessage!);
         }
 
-        JsonDocument parsed;
-        try
+        var sections = parsed.Data;
+        var selected = selection ?? sections.EnumerateObject().Select(section => section.Name).ToHashSet(StringComparer.Ordinal);
+        var known = Sections.Select(section => section.Section).ToHashSet(StringComparer.Ordinal);
+        foreach (var section in selected)
         {
-            parsed = JsonDocument.Parse(json);
-        }
-        catch (JsonException exception)
-        {
-            return LierneResult.Fail(
-                "lattice.settings.invalid_json",
-                $"The settings document is not valid JSON: {exception.Message}");
-        }
-
-        using var input = parsed;
-        var document = input.RootElement;
-        if (document.ValueKind != JsonValueKind.Object)
-        {
-            return LierneResult.Fail(
-                "lattice.settings.invalid_format",
-                "The settings document is not a JSON object.");
-        }
-
-        if (FindDuplicateProperty(document) is { } property)
-        {
-            return LierneResult.Fail(
-                "lattice.settings.duplicate_property",
-                $"The settings document repeats the property '{property}'.");
-        }
-
-        if (!document.TryGetProperty("format", out var format) ||
-            format.ValueKind != JsonValueKind.String ||
-            !string.Equals(format.GetString(), FormatName, StringComparison.Ordinal))
-        {
-            return LierneResult.Fail(
-                "lattice.settings.invalid_format",
-                $"The settings document is not a '{FormatName}' document.");
-        }
-
-        if (!document.TryGetProperty("version", out var version) ||
-            version.ValueKind != JsonValueKind.Number ||
-            !version.TryGetInt32(out var versionNumber) || versionNumber != FormatVersion)
-        {
-            return LierneResult.Fail(
-                "lattice.settings.unsupported_version",
-                $"The settings document version is not supported; this build reads version {FormatVersion}.");
-        }
-
-        if (!document.TryGetProperty("sections", out var sections) ||
-            sections.ValueKind != JsonValueKind.Object)
-        {
-            return LierneResult.Fail(
-                "lattice.settings.missing_sections",
-                "The settings document has no sections object.");
-        }
-
-        if (FindDuplicateProperty(sections) is { } duplicate)
-        {
-            return LierneResult.Fail(
-                "lattice.settings.duplicate_section",
-                $"The settings document repeats the section '{duplicate}'.");
-        }
-
-        var known = _catalog.SettingsTransfers
-            .Select(descriptor => descriptor.Section)
-            .ToHashSet(StringComparer.Ordinal);
-        foreach (var section in sections.EnumerateObject())
-        {
-            if (!known.Contains(section.Name))
+            if (!known.Contains(section))
             {
-                return LierneResult.Fail(
-                    "lattice.settings.unknown_section",
-                    $"Section '{section.Name}' is not declared by any plugin.");
+                return LierneResult.Fail("lattice.settings.unknown_section", $"Section '{section}' is not declared by any plugin.");
+            }
+
+            if (!sections.TryGetProperty(section, out _))
+            {
+                return LierneResult.Fail("lattice.settings.missing_section", $"Section '{section}' is not in the settings document.");
             }
         }
 
         var imports = new List<SectionImport>();
-        foreach (var descriptor in _catalog.SettingsTransfers)
+        foreach (var descriptor in Sections)
         {
-            if (!sections.TryGetProperty(descriptor.Section, out var value))
+            if (!selected.Contains(descriptor.Section))
             {
                 continue;
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                var snapshot = descriptor.Export(services)?.DeepClone();
-                imports.Add(new SectionImport(descriptor, JsonNode.Parse(value.GetRawText()), snapshot));
+                var snapshot = await CaptureAsync(descriptor, services, useAsync, cancellationToken);
+                imports.Add(new SectionImport(
+                    descriptor,
+                    JsonNode.Parse(sections.GetProperty(descriptor.Section).GetRawText()),
+                    snapshot?.DeepClone()));
             }
-            catch (Exception exception)
+            catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 return LierneResult.Fail(
                     "lattice.settings.snapshot_failed",
@@ -187,31 +196,33 @@ public sealed class LierneSettingsTransfer
             LierneResult result;
             try
             {
-                result = entry.Descriptor.Import(services, entry.Value);
+                cancellationToken.ThrowIfCancellationRequested();
+                result = await ApplyAsync(entry.Descriptor, services, entry.Value, useAsync, cancellationToken);
             }
             catch (Exception exception)
             {
-                // An exception can occur after the section has already changed.
+                // A thrown handler may have written before failing. Roll it back along with earlier sections.
                 var failure = LierneResult.Fail(
                     "lattice.settings.import_failed",
                     $"The section '{entry.Descriptor.Section}' could not be imported: {exception.Message}");
-                return Restore(imports, index, services, failure);
+                return await RestoreAsync(imports, index, services, useAsync, failure);
             }
 
-            // A plugin that rejects its input guarantees its own section was not changed.
+            // A returned rejection guarantees that this section was not changed.
             if (!result.Success)
             {
-                return Restore(imports, index - 1, services, result);
+                return await RestoreAsync(imports, index - 1, services, useAsync, result);
             }
         }
 
         return LierneResult.Ok;
     }
 
-    private static LierneResult Restore(
+    private static async Task<LierneResult> RestoreAsync(
         IReadOnlyList<SectionImport> imports,
         int lastChanged,
         IServiceProvider services,
+        bool useAsync,
         LierneResult failure)
     {
         var errors = new List<string>();
@@ -220,7 +231,7 @@ public sealed class LierneSettingsTransfer
             var entry = imports[index];
             try
             {
-                var restored = entry.Descriptor.Import(services, entry.Snapshot);
+                var restored = await ApplyAsync(entry.Descriptor, services, entry.Snapshot, useAsync, CancellationToken.None);
                 if (!restored.Success)
                 {
                     errors.Add($"{entry.Descriptor.Section}: {restored.ErrorMessage ?? restored.ErrorCode}");
@@ -238,6 +249,76 @@ public sealed class LierneSettingsTransfer
             : LierneResult.Fail(
                 "lattice.settings.rollback_failed",
                 $"{message} The following sections could not be restored: {string.Join("; ", errors)}");
+    }
+
+    private static ValueTask<JsonNode?> CaptureAsync(
+        SettingsTransferDescriptor descriptor, IServiceProvider services, bool useAsync, CancellationToken token) =>
+        useAsync && descriptor.ExportAsync is { } capture
+            ? capture(services, token)
+            : new(descriptor.Export(services));
+
+    private static ValueTask<LierneResult> ApplyAsync(
+        SettingsTransferDescriptor descriptor, IServiceProvider services, JsonNode? value, bool useAsync, CancellationToken token) =>
+        useAsync && descriptor.ImportAsync is { } apply
+            ? apply(services, value, token)
+            : new(descriptor.Import(services, value));
+
+    private static LierneResult<JsonElement> ReadSections(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return LierneResult<JsonElement>.Fail("lattice.settings.empty", "The settings document is empty.");
+        }
+
+        JsonDocument parsed;
+        try
+        {
+            parsed = JsonDocument.Parse(json);
+        }
+        catch (JsonException exception)
+        {
+            return LierneResult<JsonElement>.Fail("lattice.settings.invalid_json", $"The settings document is not valid JSON: {exception.Message}");
+        }
+
+        using var input = parsed;
+        var document = input.RootElement;
+        if (document.ValueKind != JsonValueKind.Object)
+        {
+            return LierneResult<JsonElement>.Fail("lattice.settings.invalid_format", "The settings document is not a JSON object.");
+        }
+
+        if (FindDuplicateProperty(document) is { } property)
+        {
+            return LierneResult<JsonElement>.Fail("lattice.settings.duplicate_property", $"The settings document repeats the property '{property}'.");
+        }
+
+        if (!document.TryGetProperty("format", out var format) ||
+            format.ValueKind != JsonValueKind.String ||
+            !string.Equals(format.GetString(), FormatName, StringComparison.Ordinal))
+        {
+            return LierneResult<JsonElement>.Fail("lattice.settings.invalid_format", $"The settings document is not a '{FormatName}' document.");
+        }
+
+        if (!document.TryGetProperty("version", out var version) ||
+            version.ValueKind != JsonValueKind.Number ||
+            !version.TryGetInt32(out var versionNumber) || versionNumber != FormatVersion)
+        {
+            return LierneResult<JsonElement>.Fail(
+                "lattice.settings.unsupported_version",
+                $"The settings document version is not supported; this build reads version {FormatVersion}.");
+        }
+
+        if (!document.TryGetProperty("sections", out var sections) || sections.ValueKind != JsonValueKind.Object)
+        {
+            return LierneResult<JsonElement>.Fail("lattice.settings.missing_sections", "The settings document has no sections object.");
+        }
+
+        if (FindDuplicateProperty(sections) is { } duplicate)
+        {
+            return LierneResult<JsonElement>.Fail("lattice.settings.duplicate_section", $"The settings document repeats the section '{duplicate}'.");
+        }
+
+        return LierneResult<JsonElement>.Ok(sections.Clone());
     }
 
     private static string? FindDuplicateProperty(JsonElement element)

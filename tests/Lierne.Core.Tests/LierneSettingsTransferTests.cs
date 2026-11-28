@@ -172,6 +172,131 @@ public sealed class LierneSettingsTransferTests
         Assert.Equal(errorCode, imported.ErrorCode);
     }
 
+    [Fact]
+    public async Task InspectsTheFullFileAndAppliesOnlySelectedSections()
+    {
+        var state = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["first"] = "current-first",
+            ["second"] = "current-second"
+        };
+        var transfer = CreateTransfer(state);
+        const string document = """
+            {"format":"lattice.settings","version":1,"sections":{"app.first":"saved","app.second":"other","foreign.section":{}}}
+            """;
+        using var services = new ServiceCollection().BuildServiceProvider();
+
+        var preview = transfer.Inspect(document);
+
+        Assert.True(preview.Success);
+        Assert.Collection(preview.Data!,
+            section => Assert.Equal("app.first", section.Section),
+            section => Assert.Equal("app.second", section.Section),
+            section => Assert.Null(section.Title));
+        Assert.Equal("current-first", state["first"]);
+
+        var result = await transfer.ImportAsync(document, services, new HashSet<string> { "app.first" }, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.Equal("saved", state["first"]);
+        Assert.Equal("current-second", state["second"]);
+    }
+
+    [Fact]
+    public async Task ExportDoesNotReadUnselectedSections()
+    {
+        var transfer = CreateTransfer(
+            new SettingsTransferDescriptor("app.first", TestDescriptors.Key("first"),
+                _ => throw new InvalidOperationException("The async callback is required."),
+                (_, _) => LierneResult.Ok)
+            {
+                ExportAsync = async (_, _) =>
+                {
+                    await Task.Yield();
+                    return JsonValue.Create("selected");
+                }
+            },
+            new SettingsTransferDescriptor("app.second", TestDescriptors.Key("second"),
+                _ => throw new InvalidOperationException("Unselected section was read."),
+                (_, _) => LierneResult.Ok));
+        using var services = new ServiceCollection().BuildServiceProvider();
+
+        var result = await transfer.ExportAsync(services, new HashSet<string> { "app.first" }, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        var preview = transfer.Inspect(result.Data!);
+        Assert.Equal("app.first", Assert.Single(preview.Data!).Section);
+    }
+
+    [Fact]
+    public async Task AsynchronousFailureRollsBackPreviouslyAppliedSections()
+    {
+        var state = "original";
+        var transfer = CreateTransfer(
+            new SettingsTransferDescriptor("app.first", TestDescriptors.Key("first"),
+                _ => JsonValue.Create(state), (_, _) => throw new InvalidOperationException())
+            {
+                ImportAsync = async (_, value, _) =>
+                {
+                    await Task.Yield();
+                    state = value!.GetValue<string>();
+                    return LierneResult.Ok;
+                }
+            },
+            new SettingsTransferDescriptor("app.second", TestDescriptors.Key("second"),
+                _ => JsonValue.Create("original"), (_, _) => throw new InvalidOperationException())
+            {
+                ImportAsync = async (_, value, _) =>
+                {
+                    await Task.Yield();
+                    return value!.GetValue<string>() == "bad"
+                        ? LierneResult.Fail("app.second.rejected", "Rejected.")
+                        : LierneResult.Ok;
+                }
+            });
+        using var services = new ServiceCollection().BuildServiceProvider();
+
+        var result = await transfer.ImportAsync(
+            """{"format":"lattice.settings","version":1,"sections":{"app.first":"new","app.second":"bad"}}""",
+            services,
+            new HashSet<string> { "app.first", "app.second" }, TestContext.Current.CancellationToken);
+
+        Assert.Equal("app.second.rejected", result.ErrorCode);
+        Assert.Equal("original", state);
+    }
+
+    [Fact]
+    public async Task DeclaredSettingsTransferInPageSectionsAndAreValidatedBeforeMutation()
+    {
+        var page = new SettingsPageId("app.preferences");
+        var number = new SettingsKey("app.number");
+        var text = new SettingsKey("app.text");
+        var catalog = LiernePluginCatalog.Build([new TestPlugin("app.settings", builder =>
+        {
+            builder.AddSettingsPage(new SettingsPageDescriptor(page, TestDescriptors.Key("preferences")));
+            builder.AddSetting(new SettingDescriptor(number, TestDescriptors.Key("number"), LierneSettingKind.Integer, 2, Min: 1, Max: 9, Page: page));
+            builder.AddSetting(new SettingDescriptor(text, TestDescriptors.Key("text"), LierneSettingKind.Text, "original", Page: page));
+        })]);
+        var store = new LierneSettingsStore(catalog);
+        using var services = new ServiceCollection().AddSingleton<ISettingsStore>(store).BuildServiceProvider();
+        var transfer = new LierneSettingsTransfer(catalog);
+
+        var exported = await transfer.ExportAsync(services, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(exported.Success);
+        var root = JsonNode.Parse(exported.Data!)!.AsObject();
+        var section = root["sections"]!["lattice.values.app.preferences"]!;
+        Assert.Equal("original", section["app.text"]!.GetValue<string>());
+        section["app.text"] = "imported";
+        section["app.number"] = 10;
+        Assert.False((await transfer.ImportAsync(root.ToJsonString(), services, cancellationToken: TestContext.Current.CancellationToken)).Success);
+        Assert.Equal("original", store.Get<string>(text));
+
+        section["app.number"] = 8;
+        Assert.True((await transfer.ImportAsync(root.ToJsonString(), services, cancellationToken: TestContext.Current.CancellationToken)).Success);
+        Assert.Equal(8, store.Get<int>(number));
+        Assert.Equal("imported", store.Get<string>(text));
+    }
+
     private static IServiceProvider EmptyServices => new ServiceCollection().BuildServiceProvider();
 
     private static LierneSettingsTransfer CreateTransfer(params SettingsTransferDescriptor[] sections) =>

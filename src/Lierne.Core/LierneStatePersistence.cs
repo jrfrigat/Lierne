@@ -494,7 +494,7 @@ public sealed class LierneStatePersistence(
         return restored;
     }
 
-    private static bool TryReadSetting(LierneSettingKind kind, JsonElement source, out object? value)
+    internal static bool TryReadSetting(LierneSettingKind kind, JsonElement source, out object? value)
     {
         value = null;
         switch (source.ValueKind)

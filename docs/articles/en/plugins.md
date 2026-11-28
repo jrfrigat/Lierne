@@ -68,6 +68,8 @@ public sealed class WelcomePlugin : ILiernePlugin
 | Options page and its typed settings | `AddSettingsPage` and `AddSetting` |
 | Strings or a settings import/export section | `AddStrings` or `AddSettingsTransfer` |
 
+Each page of declarative settings participates in settings transfer automatically. Register a transfer section for preferences stored outside the Lierne settings store. For asynchronous storage, set the descriptor's ExportAsync and ImportAsync callbacks. The import page previews sections before applying the user's selection.
+
 A tool window derives from `LierneToolWindowComponent` and can live on the left, right or bottom.
 A document derives from `LierneDocumentComponent` and can move between the center and side
 regions. Both expose the scoped services through their respective `Context`.

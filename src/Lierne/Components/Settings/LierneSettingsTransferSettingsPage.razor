@@ -1,6 +1,4 @@
 @namespace Lierne
-@using System.Text
-@using System.Text.Json
 @using Flare.Abstractions
 @using Flare.Abstractions.Tokens
 @using Flare.Components
@@ -9,99 +7,171 @@
 @using Microsoft.JSInterop
 @implements IAsyncDisposable
 @inject LierneSettingsTransfer Transfer
-@inject LiernePluginCatalog Catalog
 @inject ILierneLocalizer Localizer
 @inject IServiceProvider Services
 @inject IJSRuntime JS
 
 <FlareStack Gap="FlareSpacing.Small">
-    <FlareText Color="FlareColor.OnSurfaceVariant">@Localizer.Get(Key("transferHint"))</FlareText>
+    <FlareStack Row="true" Wrap="true" Align="FlareAlignItems.Start" Gap="FlareSpacing.Small">
+        <FlarePaper Outlined="true" Padding="FlareSpacing.Small" Style="flex: 1 1 20rem; min-inline-size: 0;">
+            <FlareStack Gap="FlareSpacing.Small">
+                <FlareText Weight="FontWeight.SemiBold">@Text("transferImportSections")</FlareText>
+                @if (_importStatus)
+                {
+                    @StatusMessage()
+                }
+                <FlareStack Row="true">
+                    <FlareFileUploadButton Variant="ButtonVariant.Outlined" Size="FlareSize.Sm"
+                                           Accept=".json,application/json" MaxFiles="1" MaxFileSize="@MaxFileBytes"
+                                           Disabled="@_busy" Text="@Text("importSettings")" AriaLabel="@Text("importSettings")"
+                                           OnFilesChanged="ReadImportAsync">
+                        <LeadingIcon><FlareIconView Value="FlareIcons.Upload" Size="1rem" /></LeadingIcon>
+                    </FlareFileUploadButton>
+                </FlareStack>
+                @if (_importFile is not null)
+                {
+                    <FlareText Color="FlareColor.OnSurfaceVariant">@_importFile</FlareText>
+                    @if (_importSections.Length == 0)
+                    {
+                        <FlareText Color="FlareColor.OnSurfaceVariant">@Text("transferNoFileSections")</FlareText>
+                    }
+                    else
+                    {
+                        @SelectionList(_importSections, _importSelection, "import")
+                    }
+                    <FlareStack Row="true" Gap="FlareSpacing.XSmall">
+                        <FlareButton Variant="ButtonVariant.Outlined" Size="FlareSize.Sm"
+                                     Disabled="@(_busy || _importSelection.Count == 0)" OnClick="ApplyImportAsync">
+                            @Text("transferApply")
+                        </FlareButton>
+                        <FlareButton Variant="ButtonVariant.Text" Size="FlareSize.Sm"
+                                     Disabled="@_busy" OnClick="ClearImport">
+                            @Text("transferCancel")
+                        </FlareButton>
+                    </FlareStack>
+                }
+            </FlareStack>
+        </FlarePaper>
 
-    <FlareStack Row="true" Wrap="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.XSmall">
-        <FlareButton Variant="ButtonVariant.Outlined"
-                     Size="FlareSize.Sm"
-                     Loading="@_busy"
-                     OnClick="ExportAsync">
-            <LeadingIcon>
-                <FlareIconView Value="FlareIcons.Download" Size="1rem" />
-            </LeadingIcon>
-            <ChildContent>@Localizer.Get(Key("exportSettings"))</ChildContent>
-        </FlareButton>
-
-        <FlareFileUploadButton Variant="ButtonVariant.Outlined"
-                               Size="FlareSize.Sm"
-                               Accept=".json,application/json"
-                               MaxFiles="1"
-                               MaxFileSize="@MaxFileBytes"
-                               Loading="@_busy"
-                               Text="@Localizer.Get(Key("importSettings"))"
-                               AriaLabel="@Localizer.Get(Key("importSettings"))"
-                               OnFilesChanged="ImportAsync">
-            <LeadingIcon>
-                <FlareIconView Value="FlareIcons.Upload" Size="1rem" />
-            </LeadingIcon>
-        </FlareFileUploadButton>
+        <FlarePaper Outlined="true" Padding="FlareSpacing.Small" Style="flex: 1 1 20rem; min-inline-size: 0;">
+            <FlareStack Gap="FlareSpacing.Small">
+                <FlareText Weight="FontWeight.SemiBold">@Text("transferExportSections")</FlareText>
+                @if (_exportSections.Length == 0)
+                {
+                    <FlareText Color="FlareColor.OnSurfaceVariant">@Text("transferEmpty")</FlareText>
+                }
+                else
+                {
+                    @SelectionList(_exportSections, _exportSelection, "export")
+                }
+                <FlareStack Row="true">
+                    <FlareButton Variant="ButtonVariant.Outlined" Size="FlareSize.Sm"
+                                 Disabled="@(_busy || _exportSelection.Count == 0)" OnClick="ExportAsync">
+                        <LeadingIcon><FlareIconView Value="FlareIcons.Download" Size="1rem" /></LeadingIcon>
+                        <ChildContent>@Text("exportSettings")</ChildContent>
+                    </FlareButton>
+                </FlareStack>
+                @if (!_importStatus)
+                {
+                    @StatusMessage()
+                }
+            </FlareStack>
+        </FlarePaper>
     </FlareStack>
 
-    <FlarePaper Outlined="true" Padding="FlareSpacing.Small">
-        <FlareStack Gap="FlareSpacing.XSmall">
-            <FlareText Weight="FontWeight.SemiBold">@Localizer.Get(Key("transferSections"))</FlareText>
-            @if (Catalog.SettingsTransfers.Count == 0)
-            {
-                <FlareText Color="FlareColor.OnSurfaceVariant">@Localizer.Get(Key("transferEmpty"))</FlareText>
-            }
-            else
-            {
-                <FlareList TItem="object" Dense="true">
-                    @foreach (var section in Catalog.SettingsTransfers)
-                    {
-                        <FlareListItem Primary="@Localizer.Get(section.Title)" />
-                    }
-                </FlareList>
-            }
-        </FlareStack>
-    </FlarePaper>
-
-    @if (_message is { Length: > 0 })
-    {
-        <FlareText Color="@(_isError ? FlareColor.Error : FlareColor.Success)"
-                   role="status">@_message</FlareText>
-    }
 </FlareStack>
 
 @code {
     private const long MaxFileBytes = 4 * 1024 * 1024;
-
+    private readonly HashSet<string> _exportSelection = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _importSelection = new(StringComparer.Ordinal);
+    private SettingsTransferSectionInfo[] _exportSections = [];
+    private SettingsTransferSectionInfo[] _importSections = [];
     private IJSObjectReference? _module;
+    private string? _importFile;
+    private string? _importJson;
     private bool _busy;
+    private bool _importStatus;
     private bool _isError;
     private string? _message;
 
-    private static StringKey Key(string name) => LierneHostPlugin.Key(name);
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        _exportSections = Transfer.Sections.Select(section => new SettingsTransferSectionInfo(section.Section, section.Title)).ToArray();
+        SetAll(_exportSections, _exportSelection, true);
+    }
+
+    private string Text(string name) => Localizer.Get(LierneHostPlugin.Key(name));
+
+    private RenderFragment StatusMessage() => @<text>
+        @if (_message is { Length: > 0 })
+        {
+            <FlareText Color="@(_isError ? FlareColor.Error : FlareColor.Success)" role="status">@_message</FlareText>
+        }
+    </text>;
+
+    private RenderFragment SelectionList(
+        SettingsTransferSectionInfo[] sections, HashSet<string> selected, string direction) => @<FlareStack Gap="FlareSpacing.XSmall">
+        <FlareCheckbox TValue="bool" Size="FlareSize.Sm" Label="@Text("transferSelectAll")"
+                      Disabled="@(_busy || !sections.Any(section => section.Title is not null))"
+                      Value="@(selected.Count > 0 && sections.All(section => section.Title is null || selected.Contains(section.Section)))"
+                      ValueChanged="value => SetAll(sections, selected, value)" />
+        @foreach (var section in sections)
+        {
+            <div @key="section.Section" data-transfer-section="@section.Section" data-transfer-direction="@direction">
+                <FlareCheckbox TValue="bool" Size="FlareSize.Sm"
+                              Label="@(section.Title is { } key ? Localizer.Get(key) : string.Format(Text("transferUnavailable"), section.Section))"
+                              Disabled="@(_busy || section.Title is null)" Value="@selected.Contains(section.Section)"
+                              ValueChanged="value => SetSelected(selected, section.Section, value)" />
+            </div>
+        }
+    </FlareStack>;
+
+    private static void SetAll(SettingsTransferSectionInfo[] sections, HashSet<string> selected, bool include)
+    {
+        selected.Clear();
+        if (include)
+        {
+            selected.UnionWith(sections.Where(section => section.Title is not null).Select(section => section.Section));
+        }
+    }
+
+    private static void SetSelected(HashSet<string> selected, string section, bool include)
+    {
+        if (include)
+        {
+            selected.Add(section);
+        }
+        else
+        {
+            selected.Remove(section);
+        }
+    }
 
     private async Task ExportAsync()
     {
+        if (_busy || _exportSelection.Count == 0)
+        {
+            return;
+        }
+
+        _importStatus = false;
         _busy = true;
         _message = null;
         try
         {
-            var result = Transfer.Export(Services);
+            var result = await Transfer.ExportAsync(Services, new HashSet<string>(_exportSelection, StringComparer.Ordinal));
             if (!result.Success || result.Data is not { } json)
             {
                 ShowError(result.ErrorCode, result.ErrorMessage);
                 return;
             }
 
-            _module ??= await JS.InvokeAsync<IJSObjectReference>(
-                "import",
-                "./_content/Lierne/lierne.js");
-            await _module.InvokeVoidAsync(
-                "downloadText",
-                "lierne-settings.json",
-                json,
-                "application/json");
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Lierne/lierne.js");
+            await _module.InvokeVoidAsync("downloadText", "lierne-settings.json", json, "application/json");
             _isError = false;
-            _message = Localizer.Get(Key("transferExported"));
+            _message = Text("transferExported");
         }
         catch (Exception exception) when (exception is JSException or InvalidOperationException)
         {
@@ -113,13 +183,15 @@
         }
     }
 
-    private async Task ImportAsync(IReadOnlyList<IBrowserFile> files)
+    private async Task ReadImportAsync(IReadOnlyList<IBrowserFile> files)
     {
-        if (files.Count == 0)
+        if (_busy || files.Count == 0)
         {
             return;
         }
 
+        ClearImport();
+        _importStatus = true;
         _busy = true;
         _message = null;
         try
@@ -127,27 +199,70 @@
             await using var stream = files[0].OpenReadStream(MaxFileBytes);
             using var reader = new StreamReader(stream);
             var json = await reader.ReadToEndAsync();
-            var result = Transfer.Import(json, Services);
-            if (!result.Success)
+            var result = Transfer.Inspect(json);
+            if (!result.Success || result.Data is not { } sections)
             {
                 ShowError(result.ErrorCode, result.ErrorMessage);
                 return;
             }
 
-            _isError = false;
-            _message = Localizer.Get(Key("transferImported"));
+            _importJson = json;
+            _importFile = files[0].Name;
+            _importSections = sections.ToArray();
+            SetAll(_importSections, _importSelection, true);
         }
         catch (IOException exception)
         {
             ShowError("lattice.settings.file_too_large", exception.Message);
         }
-        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+        catch (Exception exception) when (exception is JSException or InvalidOperationException)
         {
             ShowError("lattice.settings.invalid_json", exception.Message);
         }
         finally
         {
             _busy = false;
+        }
+    }
+
+    private async Task ApplyImportAsync()
+    {
+        if (_busy || _importJson is null || _importSelection.Count == 0)
+        {
+            return;
+        }
+
+        _importStatus = true;
+        _busy = true;
+        _message = null;
+        try
+        {
+            var result = await Transfer.ImportAsync(_importJson, Services, new HashSet<string>(_importSelection, StringComparer.Ordinal));
+            if (!result.Success)
+            {
+                ShowError(result.ErrorCode, result.ErrorMessage);
+                return;
+            }
+
+            ClearImport();
+            _isError = false;
+            _message = Text("transferImported");
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void ClearImport()
+    {
+        _importFile = null;
+        _importJson = null;
+        _importSections = [];
+        _importSelection.Clear();
+        if (_importStatus)
+        {
+            _message = null;
         }
     }
 
@@ -171,7 +286,6 @@
         }
         catch (JSDisconnectedException)
         {
-            // The browser is gone; there is nothing left to dispose.
         }
     }
 }

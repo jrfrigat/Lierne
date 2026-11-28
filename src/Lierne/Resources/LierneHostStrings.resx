@@ -42,9 +42,9 @@
   <data name="transfer" xml:space="preserve"><value>Import / Export</value></data>
   <data name="transferHint" xml:space="preserve"><value>Save the settings sections contributed by the plugins to a JSON file, or apply them from a file.</value></data>
   <data name="exportSettings" xml:space="preserve"><value>Export...</value></data>
-  <data name="importSettings" xml:space="preserve"><value>Import...</value></data>
+  <data name="importSettings" xml:space="preserve"><value>Choose a settings file...</value></data>
   <data name="transferSections" xml:space="preserve"><value>Included sections</value></data>
-  <data name="transferEmpty" xml:space="preserve"><value>No plugin settings can be transferred.</value></data>
+  <data name="transferEmpty" xml:space="preserve"><value>No settings are available to export.</value></data>
   <data name="transferExported" xml:space="preserve"><value>Settings exported.</value></data>
   <data name="transferImported" xml:space="preserve"><value>Settings imported.</value></data>
   <data name="lattice.settings.empty" xml:space="preserve"><value>The settings document is empty.</value></data>
@@ -82,4 +82,14 @@
   <data name="commandsShortcutActionsHint" xml:space="preserve"><value>Right-click or press Alt+Down Arrow to restore the default shortcut.</value></data>
   <data name="commandsShortcutReadOnly" xml:space="preserve"><value>This command does not offer a configurable shortcut.</value></data>
   <data name="commandsResetShortcut" xml:space="preserve"><value>Restore the default shortcut</value></data>
+  <data name="transferShortcuts" xml:space="preserve"><value>Plugin command shortcuts</value></data>
+  <data name="transferPluginSettings" xml:space="preserve"><value>Plugin settings</value></data>
+  <data name="transferExportSections" xml:space="preserve"><value>Export settings</value></data>
+  <data name="transferImportSections" xml:space="preserve"><value>Import settings</value></data>
+  <data name="lattice.settings.invalid_value" xml:space="preserve"><value>A setting has an invalid value.</value></data>
+  <data name="transferApply" xml:space="preserve"><value>Import selected sections</value></data>
+  <data name="transferNoFileSections" xml:space="preserve"><value>This file contains no settings sections.</value></data>
+  <data name="transferUnavailable" xml:space="preserve"><value>Unavailable: {0}</value></data>
+  <data name="transferSelectAll" xml:space="preserve"><value>Select all</value></data>
+  <data name="transferCancel" xml:space="preserve"><value>Cancel</value></data>
 </root>

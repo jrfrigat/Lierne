@@ -42,9 +42,9 @@
   <data name="transfer" xml:space="preserve"><value>Импорт и экспорт</value></data>
   <data name="transferHint" xml:space="preserve"><value>Сохраните разделы настроек плагинов в JSON-файл или примените их из файла.</value></data>
   <data name="exportSettings" xml:space="preserve"><value>Экспорт...</value></data>
-  <data name="importSettings" xml:space="preserve"><value>Импорт...</value></data>
+  <data name="importSettings" xml:space="preserve"><value>Выбрать файл настроек...</value></data>
   <data name="transferSections" xml:space="preserve"><value>Включаемые разделы</value></data>
-  <data name="transferEmpty" xml:space="preserve"><value>Нет настроек плагинов для переноса.</value></data>
+  <data name="transferEmpty" xml:space="preserve"><value>Нет настроек для экспорта.</value></data>
   <data name="transferExported" xml:space="preserve"><value>Настройки экспортированы.</value></data>
   <data name="transferImported" xml:space="preserve"><value>Настройки импортированы.</value></data>
   <data name="lattice.settings.empty" xml:space="preserve"><value>Документ настроек пуст.</value></data>
@@ -82,4 +82,14 @@
   <data name="commandsShortcutActionsHint" xml:space="preserve"><value>Восстановить сочетание по умолчанию можно через контекстное меню или Alt+Стрелка вниз.</value></data>
   <data name="commandsShortcutReadOnly" xml:space="preserve"><value>Для этой команды сочетание нельзя назначить.</value></data>
   <data name="commandsResetShortcut" xml:space="preserve"><value>Восстановить сочетание по умолчанию</value></data>
+  <data name="transferShortcuts" xml:space="preserve"><value>Сочетания команд плагинов</value></data>
+  <data name="transferPluginSettings" xml:space="preserve"><value>Настройки плагинов</value></data>
+  <data name="transferExportSections" xml:space="preserve"><value>Экспорт настроек</value></data>
+  <data name="transferImportSections" xml:space="preserve"><value>Импорт настроек</value></data>
+  <data name="lattice.settings.invalid_value" xml:space="preserve"><value>Недопустимое значение настройки.</value></data>
+  <data name="transferApply" xml:space="preserve"><value>Импортировать выбранные разделы</value></data>
+  <data name="transferNoFileSections" xml:space="preserve"><value>В этом файле нет разделов настроек.</value></data>
+  <data name="transferUnavailable" xml:space="preserve"><value>Недоступный раздел: {0}</value></data>
+  <data name="transferSelectAll" xml:space="preserve"><value>Выбрать все</value></data>
+  <data name="transferCancel" xml:space="preserve"><value>Отмена</value></data>
 </root>
