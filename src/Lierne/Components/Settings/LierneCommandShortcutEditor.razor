@@ -1,0 +1,46 @@
+@namespace Lierne
+@using Flare.Components
+@using Flare.Components.IDE
+@using Microsoft.AspNetCore.Components.Web
+@inject ILierneLocalizer Localizer
+
+@if (Command.DefaultShortcut is null)
+{
+    @Capture
+}
+else
+{
+    <FlareMenu @ref="_actions" Activation="MenuActivation.RightClick" AriaLabel="@Text("commandsShortcutActions")">
+        <Activator>
+            <div tabindex="0" role="group" aria-label="@Command.Title" aria-keyshortcuts="Alt+ArrowDown"
+                 title="@Text("commandsShortcutActionsHint")" @attributes="context.Attributes" @onkeydown="OpenActionsAsync">
+                @Capture
+            </div>
+        </Activator>
+        <ChildContent>
+            <FlareMenuItem Disabled="@AtDefault" OnClick="RestoreDefaultAsync">@Text("commandsResetShortcut")</FlareMenuItem>
+        </ChildContent>
+    </FlareMenu>
+}
+
+@code {
+    [Parameter, EditorRequired] public LierneCommandSetting Command { get; set; } = default!;
+    [Parameter] public IEnumerable<string> AssignedShortcuts { get; set; } = [];
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+    private FlareMenu? _actions;
+
+    private bool AtDefault => string.Equals(Command.Shortcut, Command.DefaultShortcut, StringComparison.OrdinalIgnoreCase);
+
+    private RenderFragment Capture => @<FlareShortcutEditor Compact="true" AriaLabel="@Command.Title"
+        Value="@Command.Shortcut" DefaultValue="@Command.DefaultShortcut"
+        AssignedShortcuts="@AssignedShortcuts" ValueChanged="@ValueChanged" />;
+
+    private string Text(string key) => Localizer.Get(LierneHostPlugin.Key(key));
+
+    private Task OpenActionsAsync(KeyboardEventArgs args) => args.AltKey && args.Key == "ArrowDown" && _actions is not null
+        ? _actions.OpenAsync()
+        : Task.CompletedTask;
+
+    private Task RestoreDefaultAsync() => ValueChanged.InvokeAsync(Command.DefaultShortcut);
+}

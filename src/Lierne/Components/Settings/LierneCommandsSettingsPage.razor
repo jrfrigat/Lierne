@@ -1,8 +1,6 @@
 @namespace Lierne
 @using Flare.Abstractions
 @using Flare.Components
-@using Flare.Components.IDE
-@using Flare.Icons
 @implements IDisposable
 @inject LiernePluginCatalog Catalog
 @inject ILierneShortcutService Shortcuts
@@ -42,37 +40,39 @@
     {
         <FlareText Typo="TypographyScale.BodySmall" role="status">@Text("commandsNoMatches")</FlareText>
     }
-    @foreach (var group in groups)
+    else
     {
-        <FlarePropertyGrid Title="@group.Key" @key="group.Key">
-            @foreach (var command in group.OrderBy(command => command.Title, StringComparer.CurrentCultureIgnoreCase)
-                                          .ThenBy(command => command.Id.Value, StringComparer.Ordinal))
-            {
-                <FlarePropertyGridItem @key="command.Id" Name="@command.Title" title="@command.Id.Value">
-                    @if (command.SetShortcut is null)
-                    {
-                        <FlareText Typo="TypographyScale.BodySmall" Color="FlareColor.OnSurfaceVariant">
-                            @(command.Shortcut ?? "—")
-                        </FlareText>
-                    }
-                    else
-                    {
-                        <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.XSmall">
-                            <FlareStack FlexGrow="1" MinWidth="0">
-                                <FlareShortcutEditor Compact="true" AriaLabel="@command.Title"
-                                                     Value="@command.Shortcut" DefaultValue="@command.DefaultShortcut"
-                                                     AssignedShortcuts="@AssignedFor(command, assigned)"
-                                                     ValueChanged="value => UpdateAsync(command, value)" />
-                            </FlareStack>
-                            <FlareIconButton Icon="FlareIcons.Refresh" Variant="ButtonVariant.Text" Size="FlareSize.Xs"
-                                             AriaLabel="@Text("commandsResetShortcut")" Tooltip="@Text("commandsResetShortcut")"
-                                             Disabled="@string.Equals(command.Shortcut, command.DefaultShortcut, StringComparison.OrdinalIgnoreCase)"
-                                             OnClick="() => UpdateAsync(command, command.DefaultShortcut)" />
-                        </FlareStack>
-                    }
-                </FlarePropertyGridItem>
-            }
-        </FlarePropertyGrid>
+        var visible = groups.SelectMany(group => group.OrderBy(command => command.Title, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(command => command.Id.Value, StringComparer.Ordinal)).ToArray();
+        <FlareTable TItem="LierneCommandSetting" Items="@visible" GroupBy="command => command.Category"
+                    ColSpan="3" Dense="true">
+            <HeaderContent>
+                <tr>
+                    <th scope="col">@Text("commandsDescription")</th>
+                    <th scope="col">@Text("commandsIdentifier")</th>
+                    <th scope="col">@Text("commandsShortcut")</th>
+                </tr>
+            </HeaderContent>
+            <RowTemplate Context="command">
+                <tr @key="command.Id" data-command-id="@command.Id.Value" title="@command.Id.Value">
+                    <td>@command.Title</td>
+                    <td>@command.Id.Value</td>
+                    <td>
+                        @if (command.SetShortcut is null)
+                        {
+                            <FlareText Typo="TypographyScale.BodySmall" Color="FlareColor.OnSurfaceVariant"
+                                       title="@Text("commandsShortcutReadOnly")"
+                                       aria-description="@Text("commandsShortcutReadOnly")">@(command.Shortcut ?? "—")</FlareText>
+                        }
+                        else
+                        {
+                            <LierneCommandShortcutEditor Command="command" AssignedShortcuts="@AssignedFor(command, assigned)"
+                                                         ValueChanged="value => UpdateAsync(command, value)" />
+                        }
+                    </td>
+                </tr>
+            </RowTemplate>
+        </FlareTable>
     }
 </FlareStack>
 
@@ -168,7 +168,8 @@
         query.Length == 0 ||
         command.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
         command.Category.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
-        command.Id.Value.Contains(query, StringComparison.OrdinalIgnoreCase);
+        command.Id.Value.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+        command.Shortcut?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
 
     private void Search(string? text) => _search = text ?? string.Empty;
 

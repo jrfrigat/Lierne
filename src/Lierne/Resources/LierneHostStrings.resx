@@ -75,5 +75,11 @@
   <data name="addDocumentView" xml:space="preserve"><value>Add view</value></data>
   <data name="commandsSearch" xml:space="preserve"><value>Search</value></data>
   <data name="commandsNoMatches" xml:space="preserve"><value>No commands match the search.</value></data>
+  <data name="commandsDescription" xml:space="preserve"><value>Description</value></data>
+  <data name="commandsIdentifier" xml:space="preserve"><value>Command</value></data>
+  <data name="commandsShortcut" xml:space="preserve"><value>Shortcut</value></data>
+  <data name="commandsShortcutActions" xml:space="preserve"><value>Shortcut actions</value></data>
+  <data name="commandsShortcutActionsHint" xml:space="preserve"><value>Right-click or press Alt+Down Arrow to restore the default shortcut.</value></data>
+  <data name="commandsShortcutReadOnly" xml:space="preserve"><value>This command does not offer a configurable shortcut.</value></data>
   <data name="commandsResetShortcut" xml:space="preserve"><value>Restore the default shortcut</value></data>
 </root>
