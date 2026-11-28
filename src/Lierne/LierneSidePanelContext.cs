@@ -1,3 +1,4 @@
+using Flare.Icons;
 using Microsoft.AspNetCore.Components;
 
 namespace Lierne;
@@ -15,4 +16,21 @@ public sealed record LierneSidePanelContext(
     bool Pinned,
     bool Collapsed,
     EventCallback TogglePin,
-    EventCallback ToggleCollapse);
+    EventCallback ToggleCollapse)
+{
+    /// <summary>Gets the tabs shown in the region, in split and group order.</summary>
+    public IReadOnlyList<LierneSidePanelItem> Items { get; init; } = [];
+}
+
+/// <summary>Describes a visible tool or document offered by a side rail.</summary>
+/// <param name="Key">The stable key of the dock item.</param>
+/// <param name="Title">The localized tab title.</param>
+/// <param name="Icon">The tab icon when provided by the item.</param>
+/// <param name="Active">Whether this tab is selected within its group.</param>
+/// <param name="Open">Selects the item and reveals its region.</param>
+public sealed record LierneSidePanelItem(
+    string Key,
+    string Title,
+    FlareIcon? Icon,
+    bool Active,
+    EventCallback Open);

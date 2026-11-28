@@ -164,10 +164,12 @@ public partial class LierneWorkspace
         SidePanels.Set(region, state.Pinned, !state.Collapsed);
     }
 
-    private DockGroup? SideControlGroup(LierneToolRegion region)
+    private DockGroup? SideControlGroup(LierneToolRegion region) => FirstGroup(SideBranch(region));
+
+    private DockNode? SideBranch(LierneToolRegion region)
     {
         var split = FindSplit(_layout, region == LierneToolRegion.Left ? "split:left" : "split:right");
-        return FirstGroup(region == LierneToolRegion.Left ? split?.First : split?.Second);
+        return region == LierneToolRegion.Left ? split?.First : split?.Second;
     }
 
     private static DockGroup? FirstGroup(DockNode? node) => node switch
@@ -190,11 +192,64 @@ public partial class LierneWorkspace
     private RenderFragment<DockPanelSide> RenderSideRail => side => builder =>
     {
         var region = ToolRegion(side);
-        if (SideControlGroup(region) is { } group)
+        if (SideBranch(region) is { } branch && FirstGroup(branch) is { } group)
         {
-            var context = CreateSideContext(region, group);
+            var items = new List<LierneSidePanelItem>();
+            CollectSideRailItems(branch, region, items);
+            var context = CreateSideContext(region, group) with { Items = items.AsReadOnly() };
             builder.AddContent(0, (SidePanelRail ?? DefaultSideRail)(context));
         }
+    };
+
+    private void CollectSideRailItems(DockNode node, LierneToolRegion region, List<LierneSidePanelItem> items)
+    {
+        if (node is DockSplit split)
+        {
+            CollectSideRailItems(split.First, region, items);
+            CollectSideRailItems(split.Second, region, items);
+        }
+        else if (node is DockGroup group)
+        {
+            foreach (var key in group.Items)
+            {
+                if (Entry(key) is not { } entry)
+                {
+                    continue;
+                }
+
+                var item = _items[entry.ItemIndex];
+                items.Add(new LierneSidePanelItem(
+                    key, item.Title, item.Icon, group.ActiveKey == key,
+                    EventCallback.Factory.Create(this, () => OpenSideRailItemAsync(region, key))));
+            }
+        }
+    }
+
+    private async Task OpenSideRailItemAsync(LierneToolRegion region, string key)
+    {
+        if (_disposed || !_workspaceReady || !EnableSidePanels ||
+            FindItemGroup(SideBranch(region), key) is not { } group ||
+            !CanRequest(DockAction.Activate, key, group.Key))
+        {
+            return;
+        }
+
+        var previous = _layout;
+        if (LierneDockLayoutAdapter.SelectItem(previous, key) is { } proposed)
+        {
+            await ApplyChangeAsync(new DockLayoutChange(DockAction.Activate, key, group.Key, previous, proposed));
+            if (FindItemGroup(SideBranch(region), key)?.ActiveKey == key)
+            {
+                RevealSidePanel(region);
+            }
+        }
+    }
+
+    private static DockGroup? FindItemGroup(DockNode? node, string key) => node switch
+    {
+        DockGroup group when group.Items.AsSpan().Contains(key) => group,
+        DockSplit split => FindItemGroup(split.First, key) ?? FindItemGroup(split.Second, key),
+        _ => null
     };
 #else
     private static IReadOnlyDictionary<string, object?> SideDockAttributes { get; } = new Dictionary<string, object?>();

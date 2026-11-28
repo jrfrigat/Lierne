@@ -695,7 +695,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     internal Task ApplyChangeAsync(DockLayoutChange change)
     {
         if (_disposed || !ReferenceEquals(change.Previous, _layout) ||
-            ReferenceEquals(change.Previous, change.Proposed) ||
+            (change.Action != DockAction.Activate && ReferenceEquals(change.Previous, change.Proposed)) ||
             !CanRequest(change.Action, change.ItemKey, change.TargetKey))
         {
             return Task.CompletedTask;
@@ -781,7 +781,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         if (Entry(key)?.Document is { } document && Documents.Activate(document.Id).Success)
         {
             var documentId = document.Id;
-            var changed = _lastActiveId != documentId;
+            var changed = _lastActiveId != documentId || !ReferenceEquals(change.Previous, change.Proposed);
             if (LierneDockLayoutAdapter.DocumentRegionOf(change.Previous, change.TargetKey) is { } location &&
                 _selection[location] != documentId)
             {
@@ -796,10 +796,16 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         {
             var region = LierneDockLayoutAdapter.ToolRegionOf(change.Previous, change.TargetKey) ??
                 Panels.Get(panel)?.Region;
-            if (region is { } selectedRegion && PanelStates[selectedRegion].ToolKey != panel.Value)
+            if (region is { } selectedRegion)
             {
-                SidePanels.Store(selectedRegion, PanelStates[selectedRegion] with { ToolKey = panel.Value });
-                return true;
+                var state = PanelStates[selectedRegion];
+                if (state.ToolKey != panel.Value)
+                {
+                    SidePanels.Store(selectedRegion, state with { ToolKey = panel.Value });
+                    return true;
+                }
+
+                return !ReferenceEquals(change.Previous, change.Proposed);
             }
         }
 
