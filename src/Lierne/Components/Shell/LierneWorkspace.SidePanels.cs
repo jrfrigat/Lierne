@@ -15,6 +15,15 @@ public partial class LierneWorkspace
     [Parameter]
     public TabStripPlacement SideTabStripPlacement { get; set; }
 
+    /// <summary>Renders a caption above the content of each enabled side group.</summary>
+    /// <remarks>The default strip actions are omitted when a caption is supplied.</remarks>
+    [Parameter]
+    public RenderFragment<LierneSidePanelContext>? SidePanelCaption { get; set; }
+
+    /// <summary>Gets or sets whether enabled side groups show tabs while unpinned.</summary>
+    [Parameter]
+    public bool ShowUnpinnedSideTabs { get; set; } = true;
+
     /// <summary>Replaces the default controls inside each expanded side region.</summary>
     [Parameter]
     public RenderFragment<LierneSidePanelContext>? SidePanelActions { get; set; }
@@ -113,7 +122,14 @@ public partial class LierneWorkspace
             (Func<DockGroup, TabStripPlacement>)(group => CompressDockTabs(group) ? SideTabStripPlacement : TabStripPlacement.Top),
         [nameof(FlareDockWorkspace.StartPanel)] = GetSidePanel(LierneToolRegion.Left, "split:left"),
         [nameof(FlareDockWorkspace.EndPanel)] = GetSidePanel(LierneToolRegion.Right, "split:right"),
-        [nameof(FlareDockWorkspace.GroupActionsTemplate)] = EnableSidePanels ? RenderSideActions : null,
+        [nameof(FlareDockWorkspace.GroupCaptionTemplate)] = EnableSidePanels && SidePanelCaption is not null
+            ? (Func<DockGroup, RenderFragment?>)RenderSideCaption
+            : null,
+        [nameof(FlareDockWorkspace.ShowTabStripForGroup)] = EnableSidePanels && !ShowUnpinnedSideTabs
+            ? (Func<DockGroup, bool>)ShowGroupTabs
+            : null,
+        [nameof(FlareDockWorkspace.GroupActionsTemplate)] =
+            EnableSidePanels && (SidePanelCaption is null || SidePanelActions is not null) ? RenderSideActions : null,
         [nameof(FlareDockWorkspace.SideRailTemplate)] = EnableSidePanels ? RenderSideRail : null,
         [nameof(FlareDockWorkspace.OverlayDismissed)] = EventCallback.Factory.Create<DockPanelSide>(this, DismissSideOverlay)
     };
@@ -178,6 +194,17 @@ public partial class LierneWorkspace
         DockSplit split => FirstGroup(split.First) ?? FirstGroup(split.Second),
         _ => null
     };
+
+    private RenderFragment? RenderSideCaption(DockGroup group) =>
+        SidePanelCaption is { } caption &&
+        LierneDockLayoutAdapter.ToolRegionOf(_layout, group.Key) is { } region && IsSideRegion(region)
+            ? caption(CreateSideContext(region, group))
+            : null;
+
+    private bool ShowGroupTabs(DockGroup group) =>
+        LierneDockLayoutAdapter.ToolRegionOf(_layout, group.Key) is not { } region ||
+        !IsSideRegion(region) ||
+        SidePanels.Get(region).Pinned;
 
     private RenderFragment<DockGroup> RenderSideActions => group => builder =>
     {

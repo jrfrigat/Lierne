@@ -56,6 +56,15 @@ public partial class LierneShell : IDisposable
     [Parameter]
     public TabStripPlacement SideTabStripPlacement { get; set; }
 
+    /// <summary>Renders a caption above the content of each enabled side group.</summary>
+    /// <remarks>The default strip actions are omitted when a caption is supplied.</remarks>
+    [Parameter]
+    public RenderFragment<LierneSidePanelContext>? SidePanelCaption { get; set; }
+
+    /// <summary>Gets or sets whether enabled side groups show tabs while unpinned.</summary>
+    [Parameter]
+    public bool ShowUnpinnedSideTabs { get; set; } = true;
+
     /// <summary>Replaces the default controls inside each expanded side region.</summary>
     [Parameter]
     public RenderFragment<LierneSidePanelContext>? SidePanelActions { get; set; }
