@@ -1,0 +1,51 @@
+@namespace Lierne
+@using Flare.Abstractions
+@using Flare.Abstractions.Tokens
+@using Flare.Components
+
+@if (!_dismissed && (_inspected || _message is { Length: > 0 }))
+{
+    <FlareStack Gap="FlareSpacing.Small">
+        @if (SourceName is { Length: > 0 })
+        {
+            <FlareText Color="FlareColor.OnSurfaceVariant">@SourceName</FlareText>
+        }
+        @if (_message is { Length: > 0 })
+        {
+            <FlareText Color="@(_isError ? FlareColor.Error : FlareColor.Success)" role="status">@_message</FlareText>
+        }
+        @if (_inspected)
+        {
+            @if (_sections.Length == 0)
+            {
+                <FlareText Color="FlareColor.OnSurfaceVariant">@Text("transferNoFileSections")</FlareText>
+            }
+            else
+            {
+                <FlareCheckbox TValue="bool" Size="FlareSize.Sm"
+                               Label="@Text("transferSelectAll")"
+                               Disabled="@(_busy || !HasAvailableSections)"
+                               Value="@AllSelected"
+                               ValueChanged="SetAll" />
+                @foreach (var section in _sections)
+                {
+                    <FlareCheckbox @key="section.Section" TValue="bool" Size="FlareSize.Sm"
+                                   Label="@LabelFor(section)"
+                                   Disabled="@(_busy || section.Title is null)"
+                                   Value="@_selection.Contains(section.Section)"
+                                   ValueChanged="value => SetSelected(section.Section, value)" />
+                }
+                <FlareStack Row="true" Gap="FlareSpacing.XSmall">
+                    <FlareButton Variant="ButtonVariant.Outlined" Size="FlareSize.Sm"
+                                 Disabled="@(_busy || _selection.Count == 0)"
+                                 AriaLabel="@Text("transferApply")"
+                                 OnClick="ApplyAsync">@Text("transferApply")</FlareButton>
+                    <FlareButton Variant="ButtonVariant.Text" Size="FlareSize.Sm"
+                                 Disabled="@_busy"
+                                 AriaLabel="@Text("transferCancel")"
+                                 OnClick="CancelAsync">@Text("transferCancel")</FlareButton>
+                </FlareStack>
+            }
+        }
+    </FlareStack>
+}
