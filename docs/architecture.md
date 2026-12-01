@@ -457,9 +457,13 @@ resourceManager))`. Строки живут в embedded `.resx`: нейтрал�
 - боковые регионы можно закрепить, свернуть в боковую полосу или открыть поверх рабочей области
   (`EnableSidePanels`), а нижний регион - закрепить, свернуть в полосу вкладок или открыть
   overlay-ом (`EnableBottomPanel`); `FlareDockWorkspace` получает `BottomPanel` с режимом
-  Collapsed/Docked/Overlay и сам рисует нижнюю полосу, `BottomRailItems` собирает её вкладки,
-  включая хост-поверхность. Нижний split вложен в центральную колонку между боковыми split, поэтому
-  боковые полосы сохраняют высоту на всю рабочую область, а выбор вкладки из полосы выбирает
+  Collapsed/Docked/Overlay, а полосу рисует `SideRailTemplate` (`BottomPanelRail` хоста или
+  `DefaultBottomRail`), `BottomRailItems` собирает её вкладки, включая хост-поверхность. По
+  умолчанию (`BottomFullWidth`) нижний split охватывает всю ширину окна под боковыми split, поэтому
+  боковые полосы заканчиваются над ним; `LierneDockLayout.BottomBetweenSides` вкладывает его в
+  центральную колонку. `LierneDockOptions` задаёт раскладку и вкладки каждой панели: `GroupTabs`
+  передаёт в Flare размещение, вариант закреплённых вкладок и поворот, а контекст полосы -
+  `Placement`, `Variant` свёрнутого состояния и `Rotation`. Выбор вкладки из полосы выбирает
   элемент в layout, сохраняет `Pinned` и раскрывает док; пока док не закреплён, его собственная
   полоса вкладок скрыта (`ShowGroupTabs`), и переключение идёт через нижнюю полосу. Состояние
   `Size/Pinned/Collapsed/ToolKey` нижнего региона входит в `LierneWorkspaceLayout.Bottom`;

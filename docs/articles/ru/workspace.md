@@ -75,19 +75,32 @@ Lierne использует один и тот же шаблон в заголо
 свёрнутый нижний док уступает место компактной полосе видимых инструментов.
 
 ```razor
-@using Flare.Components.IDE
+@using Flare.Components
+
+@code {
+    private readonly LierneDockOptions dockOptions = new(
+        LierneDockLayout.BottomFullWidth,
+        new LiernePanelTabsOptions(TabsPlacement.Bottom),
+        new LiernePanelTabsOptions(TabsPlacement.Bottom),
+        new LiernePanelTabsOptions(TabsPlacement.Bottom));
+}
 
 <LierneShell EnableSidePanels="true"
              EnableBottomPanel="true"
-             SideTabStripPlacement="TabStripPlacement.Bottom" />
+             DockOptions="@dockOptions" />
 ```
 
 Выбор вкладки в свёрнутой полосе открывает док и активирует инструмент, не меняя состояние
 закрепления: незакреплённый нижний док открывается overlay-ом над полосой и закрывается по Escape
-или клику вне, а закреплённый остаётся пристыкованным. Нижний док расположен между боковыми
-областями, поэтому боковые полосы сохраняют высоту на всю рабочую область, а пока док не
+или клику вне, а закреплённый остаётся пристыкованным. Нижний док занимает всю ширину окна под
+боковыми областями, поэтому боковые полосы заканчиваются над ним, а пока док не
 закреплён, его единственная полоса вкладок - нижняя полоса (вкладки по нижнему краю панели
-появляются только у закреплённого дока). `BottomPanelCaption` заменяет заголовок по умолчанию,
+появляются только у закреплённого дока). `DockOptions` настраивает каждую панель отдельно:
+`LierneDockLayout` выбирает, занимает ли нижний док всю ширину или находится между боковыми
+доками, а `LiernePanelTabsOptions` для `Left`, `Right` и `Bottom` задаёт размещение закреплённой
+полосы (`TabsPlacement`), варианты закреплённой полосы и свёрнутого rail (`TabsVariant`) и
+поворот подписей (`TabLabelRotation`). Контекст rail-шаблона отдаёт `Placement`, `Variant` и
+`Rotation`. `BottomPanelCaption` заменяет заголовок по умолчанию,
 `BottomPanelRail` - полосу; оба получают `LierneSidePanelContext`, чей `Items` перечисляет нижние
 инструменты в порядке дока. Состояние закрепления и сворачивания сохраняется вместе с рабочей
 областью, а `ShowBottomPanel` по-прежнему независимо управляет хост-содержимым нижней панели.

@@ -1,3 +1,4 @@
+using Flare.Components;
 using Flare.Components.IDE;
 using Microsoft.AspNetCore.Components;
 
@@ -11,9 +12,9 @@ public partial class LierneWorkspace
     [Parameter]
     public bool EnableSidePanels { get; set; }
 
-    /// <summary>Chooses the edge that carries the tabs of each side group.</summary>
+    /// <summary>Configures the layout and tab presentation of each dock panel.</summary>
     [Parameter]
-    public TabStripPlacement SideTabStripPlacement { get; set; }
+    public LierneDockOptions? DockOptions { get; set; }
 
     /// <summary>Renders a caption above the content of each enabled side group.</summary>
     /// <remarks>The default strip actions are omitted when a caption is supplied.</remarks>
@@ -146,11 +147,7 @@ public partial class LierneWorkspace
 
     private IReadOnlyDictionary<string, object?> SideDockAttributes => new Dictionary<string, object?>
     {
-        [nameof(FlareDockWorkspace.TabStripPlacementForGroup)] =
-            (Func<DockGroup, TabStripPlacement>)(group =>
-                EnableBottomPanel && LierneDockLayoutAdapter.ToolRegionOf(_layout, group.Key) == LierneToolRegion.Bottom
-                    ? TabStripPlacement.Bottom
-                    : CompressDockTabs(group) ? SideTabStripPlacement : TabStripPlacement.Top),
+        [nameof(FlareDockWorkspace.GroupTabs)] = (Func<DockGroup, DockGroupTabs>)GroupTabsFor,
         [nameof(FlareDockWorkspace.StartPanel)] = GetSidePanel(LierneToolRegion.Left, "split:left"),
         [nameof(FlareDockWorkspace.EndPanel)] = GetSidePanel(LierneToolRegion.Right, "split:right"),
         [nameof(FlareDockWorkspace.BottomPanel)] = GetBottomPanel("split:bottom"),
@@ -174,6 +171,22 @@ public partial class LierneWorkspace
         [nameof(FlareDockWorkspace.SideRailTemplate)] = EnableSidePanels || EnableBottomPanel ? RenderSideRail : null,
         [nameof(FlareDockWorkspace.OverlayDismissed)] = EventCallback.Factory.Create<DockPanelSide>(this, DismissSideOverlay)
     };
+
+    private DockGroupTabs GroupTabsFor(DockGroup group)
+    {
+        // Only the three tool regions follow DockOptions; document groups of the center keep Flare's
+        // default top strip.
+        if (LierneDockLayoutAdapter.ToolRegionOf(_layout, group.Key) is not { } region)
+        {
+            return new DockGroupTabs();
+        }
+
+        var options = DockOptionsFor(region);
+        return new DockGroupTabs(options.Placement, options.PinnedVariant, options.Rotation);
+    }
+
+    private LiernePanelTabsOptions DockOptionsFor(LierneToolRegion region) =>
+        (DockOptions ?? LierneDockOptions.Default).ForRegion(region);
 
     private DockSidePanel? GetSidePanel(LierneToolRegion region, string key)
     {
@@ -220,10 +233,21 @@ public partial class LierneWorkspace
     private LierneSidePanelContext CreateSideContext(LierneToolRegion region, DockGroup group)
     {
         var state = SidePanels.Get(region);
+        var tabs = DockOptionsFor(region);
         return new LierneSidePanelContext(
             region, GroupLabel(group), state.Pinned, state.Collapsed,
             EventCallback.Factory.Create(this, () => ToggleSidePin(region)),
-            EventCallback.Factory.Create(this, () => ToggleSideCollapse(region)));
+            EventCallback.Factory.Create(this, () => ToggleSideCollapse(region)))
+        {
+            Placement = region switch
+            {
+                LierneToolRegion.Left => TabsPlacement.Left,
+                LierneToolRegion.Right => TabsPlacement.Right,
+                _ => TabsPlacement.Bottom
+            },
+            Variant = tabs.CollapsedVariant,
+            Rotation = tabs.Rotation
+        };
     }
 
     private void ToggleSidePin(LierneToolRegion region)
@@ -366,6 +390,7 @@ public partial class LierneWorkspace
         var items = BottomRailItems();
         var active = items.FirstOrDefault(item => item.Active);
         var state = SidePanels.Get(LierneToolRegion.Bottom);
+        var tabs = DockOptionsFor(LierneToolRegion.Bottom);
         return new LierneSidePanelContext(
             LierneToolRegion.Bottom,
             active?.Title ?? HostLabel("bottomPanel"),
@@ -374,7 +399,10 @@ public partial class LierneWorkspace
             EventCallback.Factory.Create(this, () => ToggleSidePin(LierneToolRegion.Bottom)),
             EventCallback.Factory.Create(this, () => ToggleSideCollapse(LierneToolRegion.Bottom)))
         {
-            Items = items
+            Items = items,
+            Placement = TabsPlacement.Bottom,
+            Variant = tabs.CollapsedVariant,
+            Rotation = tabs.Rotation
         };
     }
 

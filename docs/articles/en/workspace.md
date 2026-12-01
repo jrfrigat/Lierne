@@ -73,18 +73,31 @@ collapse buttons, its tabs are drawn at the bottom edge, and a collapsed bottom 
 compact tab strip with the visible bottom tools.
 
 ```razor
-@using Flare.Components.IDE
+@using Flare.Components
+
+@code {
+    private readonly LierneDockOptions dockOptions = new(
+        LierneDockLayout.BottomFullWidth,
+        new LiernePanelTabsOptions(TabsPlacement.Bottom),
+        new LiernePanelTabsOptions(TabsPlacement.Bottom),
+        new LiernePanelTabsOptions(TabsPlacement.Bottom));
+}
 
 <LierneShell EnableSidePanels="true"
              EnableBottomPanel="true"
-             SideTabStripPlacement="TabStripPlacement.Bottom" />
+             DockOptions="@dockOptions" />
 ```
 
 Choosing a tab in the collapsed strip opens the dock and activates that tool without changing its
 pin state: an unpinned bottom dock opens as an overlay above the rail and closes on Escape or a
-click outside, while a pinned one stays docked. The bottom dock sits between the side regions, so
-the side rails keep their full height, and while the dock is unpinned the rail is its only tab
-strip: the tabs along the bottom edge of the pane appear only when the dock is pinned.
+click outside, while a pinned one stays docked. The bottom dock spans the full shell width below the
+side regions, so the side rails end above it, and while the dock is unpinned the rail is its only
+tab strip: the tabs along the bottom edge of the pane appear only when the dock is pinned.
+`DockOptions` configures each panel independently: `LierneDockLayout` chooses whether the bottom
+dock spans the full width or sits between the side docks, and `LiernePanelTabsOptions` on `Left`,
+`Right` and `Bottom` sets the pinned tab placement (`TabsPlacement`), the visual variants of the
+pinned strip and the collapsed rail (`TabsVariant`), and the label rotation (`TabLabelRotation`).
+The rail context exposes `Placement`, `Variant` and `Rotation` to custom rail templates.
 `BottomPanelCaption` replaces the default header and `BottomPanelRail` replaces the default strip;
 both receive a `LierneSidePanelContext` whose `Items` lists the bottom tools in dock order. The pin
 and collapse state is saved with the workspace, and `ShowBottomPanel` keeps controlling the host

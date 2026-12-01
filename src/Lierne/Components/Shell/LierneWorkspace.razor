@@ -107,13 +107,15 @@ else
             var expandLabel = $"{HostLabel("expandPanel")} {context.Title}";
         }
         <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.XXSmall"
-                    Padding="FlareSpacing.XXSmall" StretchFirst="true">
+                    Padding="FlareSpacing.XXSmall" StretchFirst="true"
+                    Class="@RailTabsClass(context)" Style="@RailTabsStyle(context)">
             <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.XXSmall">
                 @foreach (var item in context.Items)
                 {
                     <FlareButton Size="FlareSize.Xs"
                                  Variant="ButtonVariant.Text"
                                  Selected="@item.Active"
+                                 Class="@TabButtonClass(item.Active)"
                                  AriaLabel="@item.Title"
                                  Tooltip="@item.Title"
                                  OnClick="() => item.Open.InvokeAsync()">
@@ -123,7 +125,7 @@ else
                                 <FlareIconView Value="icon" Size="0.875rem" />
                             }
                         </LeadingIcon>
-                        <ChildContent>@item.Title</ChildContent>
+                        <ChildContent><span class="@Flare.Css.Classes.Tabs.Label">@item.Title</span></ChildContent>
                     </FlareButton>
                 }
             </FlareStack>
@@ -136,6 +138,40 @@ else
                              OnClick="context.ToggleCollapse" />
         </FlareStack>
     </text>;
+
+    private static string? RailTabsClass(LierneSidePanelContext context)
+    {
+        var variant = TabVariantClass(context.Variant);
+        var rotated = TabRotation(context.Rotation) is 90 or 270 ? Flare.Css.Classes.Tabs.Rotated : null;
+        return string.Join(" ", new[] { variant, rotated }.Where(part => !string.IsNullOrEmpty(part)));
+    }
+
+    private static string RailTabsStyle(LierneSidePanelContext context) =>
+        $"--flare-tab-label-rotation:{TabRotation(context.Rotation)}deg";
+
+    private static string TabButtonClass(bool active) => active
+        ? $"{Flare.Css.Classes.Tabs.TabButton} {Flare.Css.Classes.Tabs.TabActive}"
+        : Flare.Css.Classes.Tabs.TabButton;
+
+    private static string? TabVariantClass(TabsVariant variant) => variant switch
+    {
+        TabsVariant.Underline => Flare.Css.Classes.Tabs.Underline,
+        TabsVariant.Primary => Flare.Css.Classes.Tabs.Primary,
+        TabsVariant.Secondary => Flare.Css.Classes.Tabs.Secondary,
+        TabsVariant.Text => Flare.Css.Classes.Tabs.Text,
+        TabsVariant.Tonal => Flare.Css.Classes.Tabs.Tonal,
+        TabsVariant.Filled => Flare.Css.Classes.Tabs.Filled,
+        TabsVariant.Outlined => Flare.Css.Classes.Tabs.Outlined,
+        _ => null
+    };
+
+    private static int TabRotation(TabLabelRotation rotation) => rotation switch
+    {
+        TabLabelRotation.Rotate90 => 90,
+        TabLabelRotation.Rotate180 => 180,
+        TabLabelRotation.Rotate270 => 270,
+        _ => 0
+    };
 
     private RenderFragment<LierneSidePanelContext> DefaultSideRail => context => @<text>
         @{

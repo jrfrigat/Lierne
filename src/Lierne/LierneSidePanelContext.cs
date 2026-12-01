@@ -1,3 +1,4 @@
+using Flare.Components;
 using Flare.Icons;
 using Microsoft.AspNetCore.Components;
 
@@ -20,6 +21,15 @@ public sealed record LierneSidePanelContext(
 {
     /// <summary>Gets the tabs shown in the region, in split and group order.</summary>
     public IReadOnlyList<LierneSidePanelItem> Items { get; init; } = [];
+
+    /// <summary>Gets the edge that carries the region's collapsed rail.</summary>
+    public TabsPlacement Placement { get; init; } = TabsPlacement.Top;
+
+    /// <summary>Gets the visual variant configured for the collapsed rail.</summary>
+    public TabsVariant Variant { get; init; } = TabsVariant.Default;
+
+    /// <summary>Gets the label rotation configured for the region's tabs.</summary>
+    public TabLabelRotation Rotation { get; init; } = TabLabelRotation.None;
 }
 
 /// <summary>Describes a visible item offered by a collapsed region rail.</summary>

@@ -37,6 +37,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     private RenderFragment? _pluginBottomSurface;
     private bool? _showStartPage;
     private bool? _enableBottomPanel;
+    private LierneDockLayout? _dockLayout;
     private bool _hasBottomSurface;
     private string? _lastActiveId;
     private LierneDockLocation? _lastActiveLocation;
@@ -143,13 +144,17 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     protected override void OnParametersSet()
     {
         var hasBottom = ShowBottomPanel && BottomSurface is not null;
-        if (_enableBottomPanel != EnableBottomPanel ||
+        var dockLayout = DockOptions?.Layout ?? LierneDockLayout.BottomFullWidth;
+        var layoutChanged = _dockLayout != dockLayout;
+        if (layoutChanged ||
+            _enableBottomPanel != EnableBottomPanel ||
             _showStartPage != ShowStartPage || _hasBottomSurface != hasBottom)
         {
+            _dockLayout = dockLayout;
             _enableBottomPanel = EnableBottomPanel;
             _showStartPage = ShowStartPage;
             _hasBottomSurface = hasBottom;
-            Refresh();
+            Refresh(forceLayout: layoutChanged);
         }
     }
 
@@ -467,6 +472,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
             HostLabel("bottomPanel"),
             ShowStartPage,
             _hasBottomSurface,
+            DockOptions?.Layout ?? LierneDockLayout.BottomFullWidth,
             rebuildFractions ? null : _layout,
             rebuildFractions ? _restoredFractions : null);
     }

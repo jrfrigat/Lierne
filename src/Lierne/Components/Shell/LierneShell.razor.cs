@@ -52,9 +52,9 @@ public partial class LierneShell : IDisposable
     [Parameter]
     public bool EnableSidePanels { get; set; }
 
-    /// <summary>Chooses the edge that carries the tabs of each side group.</summary>
+    /// <summary>Configures the layout and tab presentation of each dock panel.</summary>
     [Parameter]
-    public TabStripPlacement SideTabStripPlacement { get; set; }
+    public LierneDockOptions? DockOptions { get; set; }
 
     /// <summary>Renders a caption above the content of each enabled side group.</summary>
     /// <remarks>The default strip actions are omitted when a caption is supplied.</remarks>

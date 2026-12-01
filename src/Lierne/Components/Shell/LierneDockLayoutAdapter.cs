@@ -49,6 +49,7 @@ internal static class LierneDockLayoutAdapter
         string bottomTitle,
         bool showStartPage,
         bool hasBottom,
+        LierneDockLayout layoutMode = LierneDockLayout.BottomFullWidth,
         DockNode? current = null,
         IReadOnlyDictionary<string, double>? fractions = null)
     {
@@ -131,29 +132,53 @@ internal static class LierneDockLayoutAdapter
             panelKeys.GetValueOrDefault(LierneToolRegion.Bottom),
             panelStates.GetValueOrDefault(LierneToolRegion.Bottom)?.ToolKey, PanelPrefixLength), hasBottom);
 
-        // The bottom dock spans the full width of the shell, so it is rebuilt as the outermost
-        // branch: the side regions end above it and do not take its space.
+        // The host chooses who displaces whom: BottomFullWidth puts the bottom dock outside the
+        // side splits, BottomBetweenSides nests it in the center column between them.
         DockNode layout = main;
         var mainWidth = 800d;
         var leftWidth = Size(panelStates, LierneToolRegion.Left);
         var rightWidth = Size(panelStates, LierneToolRegion.Right);
-        if (right is not null)
+        if (layoutMode == LierneDockLayout.BottomBetweenSides)
         {
-            layout = new DockSplit("split:right", DockAxis.Horizontal, layout, right,
-                Fraction(mainWidth / (mainWidth + rightWidth)));
-        }
+            if (bottom is not null)
+            {
+                var bottomHeight = Size(panelStates, LierneToolRegion.Bottom);
+                layout = new DockSplit("split:bottom", DockAxis.Vertical, layout, bottom,
+                    Fraction(600 / (600 + bottomHeight)));
+            }
 
-        if (left is not null)
-        {
-            layout = new DockSplit("split:left", DockAxis.Horizontal, left, layout,
-                Fraction(leftWidth / (leftWidth + mainWidth + rightWidth)));
-        }
+            if (right is not null)
+            {
+                layout = new DockSplit("split:right", DockAxis.Horizontal, layout, right,
+                    Fraction(mainWidth / (mainWidth + rightWidth)));
+            }
 
-        if (bottom is not null)
+            if (left is not null)
+            {
+                layout = new DockSplit("split:left", DockAxis.Horizontal, left, layout,
+                    Fraction(leftWidth / (leftWidth + mainWidth + rightWidth)));
+            }
+        }
+        else
         {
-            var bottomHeight = Size(panelStates, LierneToolRegion.Bottom);
-            layout = new DockSplit("split:bottom", DockAxis.Vertical, layout, bottom,
-                Fraction(600 / (600 + bottomHeight)));
+            if (right is not null)
+            {
+                layout = new DockSplit("split:right", DockAxis.Horizontal, layout, right,
+                    Fraction(mainWidth / (mainWidth + rightWidth)));
+            }
+
+            if (left is not null)
+            {
+                layout = new DockSplit("split:left", DockAxis.Horizontal, left, layout,
+                    Fraction(leftWidth / (leftWidth + mainWidth + rightWidth)));
+            }
+
+            if (bottom is not null)
+            {
+                var bottomHeight = Size(panelStates, LierneToolRegion.Bottom);
+                layout = new DockSplit("split:bottom", DockAxis.Vertical, layout, bottom,
+                    Fraction(600 / (600 + bottomHeight)));
+            }
         }
 
         // A rebuild caused by a document change keeps the splits the user has already resized:
