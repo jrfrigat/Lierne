@@ -12,7 +12,7 @@
 
 ### Changed
 
-- Lierne now requires `Flare.Components.IDE` 0.63.0 or later. Update any Flare packages pinned to older versions in the host.
+- Lierne now requires `Flare.Components.IDE` 0.64.0 or later. Update any Flare packages pinned to older versions in the host.
 
 ## 0.2.0
 
