@@ -6,7 +6,7 @@
 
 ### Added
 
-- Collapse the bottom dock into a tab strip below the workspace. `EnableBottomPanel` adds pin and collapse controls to the bottom header and draws the bottom tabs at the lower edge. Selecting a rail tab opens the dock without changing its pin state: an unpinned dock opens as an overlay above the rail and closes on Escape or a click outside, while pinning it keeps it docked. `BottomPanelCaption` and `BottomPanelRail` replace the default header and strip, and the pin and collapse state is saved with the workspace.
+- Collapse the bottom dock into a tab strip below the workspace. `EnableBottomPanel` adds pin and collapse controls to the bottom header and draws the bottom tabs at the lower edge. Selecting a rail tab opens the dock without changing its pin state: an unpinned dock opens as an overlay above the rail and closes on Escape or a click outside, while pinning it keeps it docked. The dock sits between the side regions, and while it is unpinned its rail is the only tab strip: the pane's own tabs appear only when the dock is pinned. `BottomPanelCaption` and `BottomPanelRail` replace the default header and strip, and the pin and collapse state is saved with the workspace.
 
 ## 0.3.0
 

@@ -131,10 +131,19 @@ internal static class LierneDockLayoutAdapter
             panelKeys.GetValueOrDefault(LierneToolRegion.Bottom),
             panelStates.GetValueOrDefault(LierneToolRegion.Bottom)?.ToolKey, PanelPrefixLength), hasBottom);
 
+        // The bottom dock belongs to the center column: the side regions stay full height and the
+        // bottom panel is placed between them, the way the shell docks read from the outside in.
         DockNode layout = main;
         var mainWidth = 800d;
         var leftWidth = Size(panelStates, LierneToolRegion.Left);
         var rightWidth = Size(panelStates, LierneToolRegion.Right);
+        if (bottom is not null)
+        {
+            var bottomHeight = Size(panelStates, LierneToolRegion.Bottom);
+            layout = new DockSplit("split:bottom", DockAxis.Vertical, layout, bottom,
+                Fraction(600 / (600 + bottomHeight)));
+        }
+
         if (right is not null)
         {
             layout = new DockSplit("split:right", DockAxis.Horizontal, layout, right,
@@ -145,13 +154,6 @@ internal static class LierneDockLayoutAdapter
         {
             layout = new DockSplit("split:left", DockAxis.Horizontal, left, layout,
                 Fraction(leftWidth / (leftWidth + mainWidth + rightWidth)));
-        }
-
-        if (bottom is not null)
-        {
-            var bottomHeight = Size(panelStates, LierneToolRegion.Bottom);
-            layout = new DockSplit("split:bottom", DockAxis.Vertical, layout, bottom,
-                Fraction(600 / (600 + bottomHeight)));
         }
 
         // A rebuild caused by a document change keeps the splits the user has already resized:

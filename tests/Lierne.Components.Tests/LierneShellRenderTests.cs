@@ -557,7 +557,12 @@ public sealed class LierneShellRenderTests
             Assert.Same(items, workspace.Items);
             var sideKey = LierneDockLayoutAdapter.DocumentKey(side.Id);
             Assert.Same(FindGroup(layout, sideKey), FindGroup(selected, sideKey));
-            Assert.Same(layout.Second, selected.Second);
+            // The bottom dock now lives inside the center column, so the untouched side branch is
+            // the root's first branch while the bottom host stays shared inside the second one.
+            Assert.Same(layout.First, selected.First);
+            var layoutBottom = Assert.IsType<DockSplit>(layout.Second);
+            var selectedBottom = Assert.IsType<DockSplit>(selected.Second);
+            Assert.Same(layoutBottom.Second, selectedBottom.Second);
             Assert.Equal(layout.Fraction, selected.Fraction);
             var updatedGroup = FindGroup(selected, firstKey);
             Assert.Equal([secondKey, firstKey], updatedGroup.Items);

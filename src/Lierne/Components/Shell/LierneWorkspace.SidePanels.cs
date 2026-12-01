@@ -165,9 +165,10 @@ public partial class LierneWorkspace
 
                 return EnableSidePanels && SidePanelCaption is not null ? RenderSideCaption(group) : null;
             }),
-        [nameof(FlareDockWorkspace.ShowTabStripForGroup)] = EnableSidePanels && !ShowUnpinnedSideTabs
-            ? (Func<DockGroup, bool>)ShowGroupTabs
-            : null,
+        [nameof(FlareDockWorkspace.ShowTabStripForGroup)] =
+            (EnableSidePanels || EnableBottomPanel) && !ShowUnpinnedSideTabs
+                ? (Func<DockGroup, bool>)ShowGroupTabs
+                : null,
         [nameof(FlareDockWorkspace.GroupActionsTemplate)] =
             EnableSidePanels && (SidePanelCaption is null || SidePanelActions is not null) ? RenderSideActions : null,
         [nameof(FlareDockWorkspace.SideRailTemplate)] = EnableSidePanels || EnableBottomPanel ? RenderSideRail : null,
@@ -268,9 +269,11 @@ public partial class LierneWorkspace
             ? caption(CreateSideContext(region, group))
             : null;
 
+    // A collapsed region keeps its tabs on the rail instead of repeating them inside the panel, so
+    // an unpinned dock (overlay) shows a single tab strip, exactly like the side panels.
     private bool ShowGroupTabs(DockGroup group) =>
         LierneDockLayoutAdapter.ToolRegionOf(_layout, group.Key) is not { } region ||
-        !IsSideRegion(region) ||
+        !IsCollapsibleRegion(region) ||
         SidePanels.Get(region).Pinned;
 
     private RenderFragment<DockGroup> RenderSideActions => group => builder =>
@@ -434,30 +437,30 @@ public partial class LierneWorkspace
         return items.AsReadOnly();
     }
 
-    private Task OpenBottomItemAsync(string key)
+    private async Task OpenBottomItemAsync(string key)
     {
-        if (_disposed || !_workspaceReady || !EnableBottomPanel)
+        // The rail is the only tab strip while the dock is unpinned, so opening an item has to
+        // select it in the layout itself; storing the tool key alone would leave the active pane
+        // unchanged and the content would not follow the clicked tab.
+        if (_disposed || !_workspaceReady || !EnableBottomPanel ||
+            FindSplit(_layout, "split:bottom")?.Second is not { } branch ||
+            FindItemGroup(branch, key) is not { } group ||
+            !CanRequest(DockAction.Activate, key, group.Key))
         {
-            return Task.CompletedTask;
+            return;
         }
 
-        var toolKey = key == LierneDockLayoutAdapter.BottomKey
-            ? LierneDockLayoutAdapter.BottomKey
-            : _entries.TryGetValue(key, out var entry) && entry.Panel is { } panel
-                ? panel.Panel.Value
-                : null;
-        if (toolKey is null)
+        var previous = _layout;
+        if (LierneDockLayoutAdapter.SelectItem(previous, key) is not { } proposed)
         {
-            return Task.CompletedTask;
+            return;
         }
 
-        var state = SidePanels.Get(LierneToolRegion.Bottom);
-        SidePanels.Store(LierneToolRegion.Bottom, state with
+        await ApplyChangeAsync(new DockLayoutChange(DockAction.Activate, key, group.Key, previous, proposed));
+        if (FindSplit(_layout, "split:bottom")?.Second is { } current &&
+            FindItemGroup(current, key)?.ActiveKey == key)
         {
-            ToolKey = toolKey,
-            Collapsed = false
-        });
-        SidePanels.NotifyChanged();
-        return Task.CompletedTask;
+            RevealSidePanel(LierneToolRegion.Bottom);
+        }
     }
 }

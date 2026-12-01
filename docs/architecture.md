@@ -458,9 +458,11 @@ resourceManager))`. Строки живут в embedded `.resx`: нейтрал�
   (`EnableSidePanels`), а нижний регион - закрепить, свернуть в полосу вкладок или открыть
   overlay-ом (`EnableBottomPanel`); `FlareDockWorkspace` получает `BottomPanel` с режимом
   Collapsed/Docked/Overlay и сам рисует нижнюю полосу, `BottomRailItems` собирает её вкладки,
-  включая хост-поверхность, а выбор вкладки возвращает `ToolKey`, сохраняет `Pinned` и раскрывает
-  док. Состояние `Size/Pinned/Collapsed/ToolKey` нижнего региона входит в
-  `LierneWorkspaceLayout.Bottom`;
+  включая хост-поверхность. Нижний split вложен в центральную колонку между боковыми split, поэтому
+  боковые полосы сохраняют высоту на всю рабочую область, а выбор вкладки из полосы выбирает
+  элемент в layout, сохраняет `Pinned` и раскрывает док; пока док не закреплён, его собственная
+  полоса вкладок скрыта (`ShowGroupTabs`), и переключение идёт через нижнюю полосу. Состояние
+  `Size/Pinned/Collapsed/ToolKey` нижнего региона входит в `LierneWorkspaceLayout.Bottom`;
 - drag, split, reorder, resize и закрытие приходят как `DockLayoutChange`; workspace
   переводит их в `ILierneDocumentService`, `IPanelService` и `ILierneToolWindowService`,
   сохраняет принятую топологию сессии и записывает workspace;

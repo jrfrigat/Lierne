@@ -82,12 +82,14 @@ compact tab strip with the visible bottom tools.
 
 Choosing a tab in the collapsed strip opens the dock and activates that tool without changing its
 pin state: an unpinned bottom dock opens as an overlay above the rail and closes on Escape or a
-click outside, while a pinned one stays docked. `BottomPanelCaption` replaces the default header
-and `BottomPanelRail` replaces the default strip; both receive a `LierneSidePanelContext` whose
-`Items` lists the bottom tools in dock order. The pin and collapse state is saved with the
-workspace, and `ShowBottomPanel` keeps controlling the host bottom surface independently.
-`EnableBottomPanel` does not change the side regions, and `EnableSidePanels` does not change the
-bottom region.
+click outside, while a pinned one stays docked. The bottom dock sits between the side regions, so
+the side rails keep their full height, and while the dock is unpinned the rail is its only tab
+strip: the tabs along the bottom edge of the pane appear only when the dock is pinned.
+`BottomPanelCaption` replaces the default header and `BottomPanelRail` replaces the default strip;
+both receive a `LierneSidePanelContext` whose `Items` lists the bottom tools in dock order. The pin
+and collapse state is saved with the workspace, and `ShowBottomPanel` keeps controlling the host
+bottom surface independently. `EnableBottomPanel` does not change the side regions, and
+`EnableSidePanels` does not change the bottom region.
 
 ## Choose storage
 
