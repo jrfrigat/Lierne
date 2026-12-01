@@ -384,7 +384,7 @@ resourceManager))`. Строки живут в embedded `.resx`: нейтрал�
 7. проверяет пункты меню (группа, команда, лист без команды и детей) и настройки (страница);
 8. возвращает замороженный каталог и список диагностик.
 
-`AddLierne` бросает `LierneCompositionException`, если среди диагностик есть ошибка. Текст
+`AddLierneCore` бросает `LierneCompositionException`, если среди диагностик есть ошибка. Текст
 исключения содержит код и сообщение каждой диагностики, а сообщение называет оба плагина.
 
 Коды диагностик:
@@ -411,7 +411,7 @@ resourceManager))`. Строки живут в embedded `.resx`: нейтрал�
 
 ### 4.4 Сервисы времени выполнения
 
-`AddLierne` регистрирует:
+`AddLierneCore` регистрирует:
 
 | Сервис | Интерфейс | Время жизни |
 | --- | --- | --- |
@@ -427,9 +427,17 @@ resourceManager))`. Строки живут в embedded `.resx`: нейтрал�
 | Строки | `ILierneLocalizer` | scoped |
 | Shortcut'ы | `ILierneShortcutService` | scoped |
 
-Повторный `AddLierne` не пересобирает каталог: наличие `LiernePluginCatalog` в коллекции
+Повторный `AddLierneCore` не пересобирает каталог: наличие `LiernePluginCatalog` в коллекции
 останавливает регистрацию. Плагины регистрируют свои сервисы в `ILiernePluginBuilder.Services`
 и сами выбирают их время жизни.
+
+Точка входа хоста — `AddLierne` из пакета `Lierne`. Он принимает `LierneHostOptions` с плагинами,
+экземплярами тем и опциями Flare: при необходимости вызывает `AddFlare` (если Flare ещё не
+зарегистрирован), регистрирует переданные темы через `AddFlareTheme`, вызывает `AddLierneComponents`
+и `AddLierneCore`. Если приложение уже зарегистрировало Flare, Lierne не переопределяет его опции;
+заданные в `AddLierne` Flare-опции в этом случае приводят к исключению. `AddLierneCore` остаётся
+регистрацией каталога и сервисов без Flare для Core-хостов. Lierne по-прежнему не поставляет темы:
+приложение передаёт экземпляры выбранных пакетов тем.
 
 ### 4.5 Shell kit на Flare
 
@@ -512,7 +520,7 @@ localStorage, для Hybrid `LierneFileStateStorage` атомарно замен
 
 ### 4.7 Foundations
 
-`AddLierne` регистрирует scoped-сервисы:
+`AddLierneCore` регистрирует scoped-сервисы:
 
 | Сервис | Интерфейс | Назначение |
 | --- | --- | --- |

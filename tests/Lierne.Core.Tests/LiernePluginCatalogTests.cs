@@ -446,7 +446,7 @@ public sealed class LiernePluginCatalogTests
     public void AddLierneRegistersTheCatalogAndPluginServices()
     {
         var services = new ServiceCollection();
-        services.AddLierne(options => options.AddPlugin(
+        services.AddLierneCore(options => options.AddPlugin(
             new TestPlugin(
                 "app.feature",
                 builder => builder.Services.AddSingleton<PluginService>())));
@@ -463,7 +463,7 @@ public sealed class LiernePluginCatalogTests
         var services = new ServiceCollection();
 
         var exception = Assert.Throws<LierneCompositionException>(() =>
-            services.AddLierne(options => options.AddPlugin(
+            services.AddLierneCore(options => options.AddPlugin(
                 new TestPlugin("app.connection", "app.missing"))));
 
         Assert.Contains(

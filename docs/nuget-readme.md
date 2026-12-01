@@ -4,28 +4,36 @@ Lierne is a .NET 11 framework for composing IDE-style Blazor applications on
 [Flare](https://github.com/jrfrigat/Flare). Plugins provide documents, tool windows, commands and
 settings. The host chooses its plugins and creates a workspace from their contributions.
 
-Install the package and `Flare.Blazor`, plus the Flare themes your application offers:
+Install the package and the Flare themes your application offers; `Flare.Blazor` comes with Lierne:
 
 ```sh
 dotnet add package Lierne
-dotnet add package Flare.Blazor
 # plus the Flare theme packages your application offers
 ```
 
-For a Blazor host with Flare and a theme already configured, register the plugin catalog and
-the shell services. This example enables the built-in options document.
+Register Lierne with the plugins and theme instances of your application. This example enables the
+built-in options document.
 
 ```csharp
+using Flare.Abstractions.Tokens;
+using Flare.Theme.YourTheme;
 using Lierne;
 
-builder.Services.AddLierne(options => options.AddPlugin<LierneHostPlugin>());
-builder.Services.AddLierneComponents();
+var theme = new YourTheme();
+builder.Services.AddLierne(options =>
+{
+    options.AddPlugin<LierneHostPlugin>();
+    options.AddTheme(theme);
+    options.DefaultTheme = theme;
+    options.DefaultMode = ThemeMode.Dark;
+});
+builder.Services.AddLierneBrowserStateStorage("my-ide");
 ```
 
 Add your plugins to the registration and place `<LierneShell />` on an interactive page inside
-the Flare theme and localization providers. Register `AddLierneBrowserStateStorage("my-ide")`
-to restore preferences and open documents in a browser. The package includes guides under
-`docs/articles/en` and `docs/articles/ru`.
+the Flare theme and localization providers. `AddLierne` registers Flare when it has not been
+registered, adds the supplied themes and composes the shell services. The package includes guides
+under `docs/articles/en` and `docs/articles/ru`.
 
 ## Русский
 
@@ -33,8 +41,9 @@ Lierne - фреймворк для IDE-подобных Blazor-приложен�
 документы, окна инструментов, команды и настройки. Хост выбирает плагины и собирает из их
 вкладов рабочую область.
 
-Настройте Flare и темы в Blazor-хосте, затем зарегистрируйте каталог плагинов и сервисы
-оболочки, как показано выше. Приложение подключает свои темы и палитры; настройки Themes в Lierne
+Зарегистрируйте Lierne с плагинами и экземплярами тем вашего приложения, как показано выше.
+`AddLierne` сам регистрирует Flare, если приложение этого не сделало, добавляет переданные темы
+и собирает сервисы оболочки. Приложение подключает свои темы и палитры; настройки Themes в Lierne
 только выбирают среди них. В примере подключён встроенный документ параметров.
 
 Добавьте свои плагины и разместите `<LierneShell />` на интерактивной странице внутри провайдеров

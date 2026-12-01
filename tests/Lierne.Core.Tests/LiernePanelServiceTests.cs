@@ -64,7 +64,7 @@ public sealed class LiernePanelServiceTests
     private static ServiceProvider BuildProvider()
     {
         var services = new ServiceCollection();
-        services.AddLierne(options => options.AddPlugin(new TestPlugin("tests.panels", builder =>
+        services.AddLierneCore(options => options.AddPlugin(new TestPlugin("tests.panels", builder =>
         {
             builder.AddToolWindow(new ToolWindowDescriptor(
                 Left, TestDescriptors.Key("left"), null, typeof(object)));

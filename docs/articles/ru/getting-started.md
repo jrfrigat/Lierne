@@ -2,21 +2,20 @@
 
 [English](../en/getting-started.md)
 
-Lierne работает в приложении Blazor на .NET 11. Хост регистрирует Flare, одну или несколько тем
-и палитр и перечисляет плагины рабочей области. Lierne управляет выбором среди зарегистрированных
-тем и палитр через настройки Themes и сама темы и палитры не поставляет, не устанавливает
-и не регистрирует.
+Lierne работает в приложении Blazor на .NET 11. Хост перечисляет плагины рабочей области
+и передаёт экземпляры тем, которые использует приложение; Lierne регистрирует Flare и эти темы
+и управляет выбором среди зарегистрированных тем и палитр через настройки Themes. Сама темы
+и палитры Lierne не поставляет, не устанавливает и не регистрирует.
 
 ## Установка
 
 ```sh
 dotnet add package Lierne
-dotnet add package Flare.Blazor
 # добавьте один или несколько пакетов темы Flare на ваш выбор
 ```
 
-Пакет `Lierne` подключает компоненты IDE Flare. Добавьте `Flare.Blazor` и один или несколько
-пакетов темы Flare на ваш выбор, если хост ещё их не использует. Lierne не поставляет тему.
+Пакет `Lierne` подключает Flare, включая `Flare.Blazor`. Добавьте один или несколько пакетов темы
+Flare на ваш выбор; Lierne не поставляет тему.
 
 ## Запустите пример
 
@@ -33,29 +32,29 @@ dotnet run --project samples/Lierne.SampleIde
 ## Подключите своё приложение
 
 В Blazor Web App добавьте ссылку на проект `src/Lierne/Lierne.csproj` из исходников
-или установите пакет `Lierne`. Подключите `Flare.Blazor` и те пакеты темы Flare, которые
-предлагает ваше приложение; ни один из них Lierne не требует.
+или установите пакет `Lierne`. Подключите те пакеты темы Flare, которые предлагает ваше
+приложение; `Flare.Blazor` поставляется вместе с Lierne.
 
 Для интерактивного серверного хоста зарегистрируйте сервисы до `builder.Build()`. В своём
 приложении замените `NotesPlugin` на собственный плагин.
 
 ```csharp
-using Flare.Extensions;
+using Flare.Abstractions.Tokens;
 using Flare.Theme.YourTheme;
 using Lierne;
 using Lierne.SampleIde;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
-builder.Services.AddLocalization();
 
-builder.Services.AddFlare(options => options.DefaultTheme = new YourTheme());
-builder.Services.AddFlareTheme(new YourTheme());
-
-builder.Services.AddLierne(options => options
-    .AddPlugin<LierneHostPlugin>()
-    .AddPlugin<NotesPlugin>());
-builder.Services.AddLierneComponents();
+var theme = new YourTheme();
+builder.Services.AddLierne(options =>
+{
+    options.AddPlugin<LierneHostPlugin>().AddPlugin<NotesPlugin>();
+    options.AddTheme(theme);
+    options.DefaultTheme = theme;
+    options.DefaultMode = ThemeMode.Dark;
+});
 builder.Services.AddLierneBrowserStateStorage("my-ide");
 
 var app = builder.Build();
@@ -64,6 +63,11 @@ app.UseAntiforgery();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 app.Run();
 ```
+
+`AddLierne` регистрирует Flare, если приложение ещё не сделало это само, добавляет переданные
+экземпляры тем и собирает сервисы оболочки. Если приложение уже вызывает `AddFlare`, Lierne
+не меняет его опции и только добавляет переданные темы; `AddLierneCore` — регистрация без Flare
+для Core-хостов.
 
 Подключите скрипт и стили Flare в HTML-оболочке приложения. В `data-default-theme` укажите тему,
 с которой стартует приложение. Собственного стилевого файла у Lierne нет.

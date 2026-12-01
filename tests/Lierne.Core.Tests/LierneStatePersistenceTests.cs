@@ -221,7 +221,7 @@ public sealed class LierneStatePersistenceTests
             services.AddSingleton(migration);
         }
 
-        services.AddLierne(options => options.AddPlugin(new TestPlugin("state", plugin =>
+        services.AddLierneCore(options => options.AddPlugin(new TestPlugin("state", plugin =>
         {
             plugin.AddSetting(new SettingDescriptor(Number, TestDescriptors.Key("number"), LierneSettingKind.Integer, 1));
             plugin.AddCommand(TestDescriptors.Command(Run.Value) with { DefaultShortcut = "Ctrl+R" }, TestDescriptors.NoOp);

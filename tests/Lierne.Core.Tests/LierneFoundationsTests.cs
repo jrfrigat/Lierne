@@ -119,7 +119,7 @@ public sealed class LierneFoundationsTests
     public void FoundationServicesAreRegisteredForEachScope()
     {
         var services = new ServiceCollection();
-        services.AddLierne(options => options.AddPlugin(new TestPlugin("tests.foundations")));
+        services.AddLierneCore(options => options.AddPlugin(new TestPlugin("tests.foundations")));
         using var provider = services.BuildServiceProvider();
         using var scope = provider.CreateScope();
 

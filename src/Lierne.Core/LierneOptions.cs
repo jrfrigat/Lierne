@@ -1,7 +1,7 @@
 namespace Lierne;
 
 /// <summary>Collects the plugins an application is composed from.</summary>
-public sealed class LierneOptions
+public class LierneOptions
 {
     private readonly List<ILiernePlugin> _plugins = [];
 

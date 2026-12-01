@@ -173,7 +173,7 @@ public sealed class LierneCommandSurfaceTests
     private static ServiceProvider BuildProvider(Action<ILiernePluginBuilder> configure)
     {
         var services = new ServiceCollection();
-        services.AddLierne(options => options.AddPlugin(
+        services.AddLierneCore(options => options.AddPlugin(
             new TestPlugin("tests.commands", configure)));
         return services.BuildServiceProvider();
     }

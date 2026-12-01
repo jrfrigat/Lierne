@@ -12,19 +12,35 @@ public static class LierneServiceCollectionExtensions
     /// <exception cref="LierneCompositionException">
     /// The plugin composition has errors; the exception lists every diagnostic.
     /// </exception>
-    public static IServiceCollection AddLierne(
+    public static IServiceCollection AddLierneCore(
         this IServiceCollection services,
         Action<LierneOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
+        var options = new LierneOptions();
+        configure(options);
+        return services.AddLierneCore(options);
+    }
+
+    /// <summary>Adds Lierne and composes the plugins of an already configured options instance.</summary>
+    /// <param name="services">The service collection.</param>
+    /// <param name="options">The configured options.</param>
+    /// <returns>The same service collection.</returns>
+    /// <exception cref="LierneCompositionException">
+    /// The plugin composition has errors; the exception lists every diagnostic.
+    /// </exception>
+    public static IServiceCollection AddLierneCore(
+        this IServiceCollection services,
+        LierneOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(options);
         if (services.Any(descriptor => descriptor.ServiceType == typeof(LiernePluginCatalog)))
         {
             return services;
         }
 
-        var options = new LierneOptions();
-        configure(options);
         var catalog = LiernePluginCatalog.Build(options.Plugins, services);
         if (catalog.HasErrors)
         {

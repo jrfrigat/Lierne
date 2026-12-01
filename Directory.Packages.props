@@ -11,6 +11,7 @@
   <ItemGroup>
     <PackageVersion Include="Flare.Blazor" Version="0.64.0" />
     <PackageVersion Include="Flare.Components.IDE" Version="0.64.0" />
+    <PackageVersion Include="Flare.Theme.FluentUI2" Version="0.64.0" />
     <PackageVersion Include="Flare.Theme.VisualStudio" Version="0.64.0" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.1" />

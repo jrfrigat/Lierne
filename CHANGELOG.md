@@ -14,6 +14,10 @@
 
 - Lierne now requires `Flare.Components.IDE` 0.64.0 or later. Update any Flare packages pinned to older versions in the host.
 
+### Breaking changes
+
+- `AddLierne` now lives in the `Lierne` package and registers Flare and the theme instances passed in `LierneHostOptions`, so a host no longer calls `AddFlare`, `AddFlareTheme`, `AddFlareIde` or `AddLierneComponents` separately. The previous Core entry point is now `AddLierneCore`.
+
 ## 0.2.0
 
 ### Added

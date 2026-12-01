@@ -283,7 +283,7 @@ public sealed class LierneRuntimeStateTests
     {
         var configureCalls = 0;
         var services = new ServiceCollection();
-        services.AddLierne(options => options.AddPlugin(new TestPlugin(
+        services.AddLierneCore(options => options.AddPlugin(new TestPlugin(
             "app.feature",
             builder =>
             {
@@ -292,7 +292,7 @@ public sealed class LierneRuntimeStateTests
                     TestDescriptors.Command("app.run"),
                     TestDescriptors.NoOp);
             })));
-        services.AddLierne(options => options.AddPlugin(new TestPlugin("app.other")));
+        services.AddLierneCore(options => options.AddPlugin(new TestPlugin("app.other")));
 
         Assert.Equal(1, configureCalls);
         Assert.Equal(
