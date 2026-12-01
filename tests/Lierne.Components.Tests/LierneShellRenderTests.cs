@@ -125,6 +125,25 @@ public sealed class LierneShellRenderTests
     }
 
     [Fact]
+    public async Task RendersACollapsedSidePanelWithItsToolInTheCustomRail()
+    {
+        await using var provider = BuildProvider();
+        Func<LierneToolRegion, LiernePanelState?> initialState = region =>
+            region == LierneToolRegion.Left ? new LiernePanelState(280, Pinned: false, Collapsed: true) : null;
+        RenderFragment<LierneSidePanelContext> rail = context => builder =>
+            builder.AddContent(0, $"Side rail: {string.Join(", ", context.Items.Select(item => item.Title))}");
+
+        var html = await RenderWorkspaceAsync(provider, new Dictionary<string, object?>
+        {
+            [nameof(LierneWorkspace.EnableSidePanels)] = true,
+            [nameof(LierneWorkspace.InitialSidePanelState)] = initialState,
+            [nameof(LierneWorkspace.SidePanelRail)] = rail
+        });
+
+        Assert.Contains("Side rail: Explorer", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task RendersTheSameDocumentHeaderTemplateInEveryDockRegion()
     {
         await using var provider = BuildProvider();

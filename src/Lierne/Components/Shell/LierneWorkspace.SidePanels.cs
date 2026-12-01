@@ -115,7 +115,6 @@ public partial class LierneWorkspace
     private static LiernePanelState PersistentSidePanel(LiernePanelState state) =>
         state.Pinned ? state : state with { Collapsed = true };
 
-#if LIERNE_FLARE_SIDE_DOCK
     private IReadOnlyDictionary<string, object?> SideDockAttributes => new Dictionary<string, object?>
     {
         [nameof(FlareDockWorkspace.TabStripPlacementForGroup)] =
@@ -278,7 +277,4 @@ public partial class LierneWorkspace
         DockSplit split => FindItemGroup(split.First, key) ?? FindItemGroup(split.Second, key),
         _ => null
     };
-#else
-    private static IReadOnlyDictionary<string, object?> SideDockAttributes { get; } = new Dictionary<string, object?>();
-#endif
 }

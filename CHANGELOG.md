@@ -2,6 +2,18 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.3.0
+
+### Added
+
+- Search commands in Settings by ID or keyboard shortcut. Each command shows its ID.
+- Choose which settings sections to export, and preview and select sections before importing. Declarative plugin settings participate automatically, and plugins can supply asynchronous callbacks for settings stored elsewhere.
+- Hosts can enable side panels that pin beside the editor, collapse to a rail, or open over the workspace. Hosts can place the tab strip at the top or bottom, hide tabs in unpinned panels, and customize captions, actions, and the rail. A custom rail can open individual tools and documents.
+
+### Changed
+
+- Lierne now requires `Flare.Components.IDE` 0.63.0 or later. Update any Flare packages pinned to older versions in the host.
+
 ## 0.2.0
 
 ### Added

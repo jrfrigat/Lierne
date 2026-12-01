@@ -23,11 +23,6 @@
     <InternalsVisibleTo Include="Lierne.Components.Tests" />
   </ItemGroup>
 
-  <!-- The side-dock presentation hooks postdate the pinned Flare package. -->
-  <PropertyGroup Condition="'$(UseLocalFlare)' == 'true'">
-    <DefineConstants>$(DefineConstants);LIERNE_FLARE_SIDE_DOCK</DefineConstants>
-  </PropertyGroup>
-
   <ItemGroup Condition="'$(UseLocalFlare)' != 'true'">
     <PackageReference Include="Flare.Components.IDE" />
   </ItemGroup>
