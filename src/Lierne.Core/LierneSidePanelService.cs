@@ -1,6 +1,6 @@
 namespace Lierne;
 
-/// <summary>Controls the expansion and pinning of the side regions in one workspace.</summary>
+/// <summary>Controls the expansion and pinning of the tool regions in one workspace.</summary>
 public sealed class LierneSidePanelService
 {
     private readonly Dictionary<LierneToolRegion, LiernePanelState> _states = new()
@@ -10,25 +10,25 @@ public sealed class LierneSidePanelService
         [LierneToolRegion.Bottom] = new(150)
     };
 
-    /// <summary>Raised when the side regions' pin or expansion state changes.</summary>
+    /// <summary>Raised when a region's pin or expansion state changes.</summary>
     public event Action? Changed;
 
     /// <summary>Returns the current state of a registered workspace region.</summary>
     public LiernePanelState Get(LierneToolRegion region) => _states[region];
 
-    /// <summary>Changes the pin and expansion state of a side region.</summary>
-    /// <param name="region">The left or right region.</param>
+    /// <summary>Changes the pin and expansion state of a panel region.</summary>
+    /// <param name="region">The left, right or bottom region.</param>
     /// <param name="pinned">Whether an expanded region reserves space in the workspace.</param>
     /// <param name="collapsed">Whether the region is reduced to its rail.</param>
     public void Set(LierneToolRegion region, bool pinned, bool collapsed)
     {
-        if (region is not (LierneToolRegion.Left or LierneToolRegion.Right))
+        if (!Enum.IsDefined(region))
         {
             throw new ArgumentOutOfRangeException(nameof(region));
         }
 
         var changed = false;
-        if (!pinned && !collapsed)
+        if (region is LierneToolRegion.Left or LierneToolRegion.Right && !pinned && !collapsed)
         {
             var other = region == LierneToolRegion.Left ? LierneToolRegion.Right : LierneToolRegion.Left;
             var otherState = Get(other);

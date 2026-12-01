@@ -181,6 +181,60 @@ public sealed class LierneShellRenderTests
     }
 
     [Fact]
+    public async Task HidesTheBottomDockBehindItsRailWhenItStartsCollapsed()
+    {
+        var tool = new ToolWindowId("app.bottom");
+        await using var provider = BuildProvider(new TestContribution("app.bottom", builder =>
+            builder.AddToolWindow(new ToolWindowDescriptor(
+                tool, StringKey.Literal("Bottom tool"), null, typeof(BottomToolComponent),
+                LierneToolRegion.Bottom, DefaultVisible: true))));
+        Func<LierneToolRegion, LiernePanelState?> initialState = region =>
+            region == LierneToolRegion.Bottom ? new LiernePanelState(150, Pinned: true, Collapsed: true) : null;
+        RenderFragment<LierneSidePanelContext> rail = context => builder =>
+            builder.AddContent(0, $"Bottom rail: {string.Join(", ", context.Items.Select(item => item.Title))}");
+
+        var html = await RenderWorkspaceAsync(provider, new Dictionary<string, object?>
+        {
+            [nameof(LierneWorkspace.EnableBottomPanel)] = true,
+            [nameof(LierneWorkspace.InitialSidePanelState)] = initialState,
+            [nameof(LierneWorkspace.BottomPanelRail)] = rail
+        });
+
+        Assert.Contains("Bottom rail: Bottom tool", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("bottom-dock-body", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RestoresTheBottomDockWhenItsRailExpands()
+    {
+        var tool = new ToolWindowId("app.bottom");
+        await using var provider = BuildProvider(new TestContribution("app.bottom", builder =>
+            builder.AddToolWindow(new ToolWindowDescriptor(
+                tool, StringKey.Literal("Bottom tool"), null, typeof(BottomToolComponent),
+                LierneToolRegion.Bottom, DefaultVisible: true))));
+        var sidePanels = provider.GetRequiredService<LierneSidePanelService>();
+        Func<LierneToolRegion, LiernePanelState?> initialState = region =>
+            region == LierneToolRegion.Bottom ? new LiernePanelState(150, Pinned: true, Collapsed: true) : null;
+        await using var renderer = new InteractiveRenderer(provider);
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartWorkspaceAsync(new Dictionary<string, object?>
+            {
+                [nameof(LierneWorkspace.EnableBottomPanel)] = true,
+                [nameof(LierneWorkspace.InitialSidePanelState)] = initialState
+            });
+            var workspace = renderer.GetRootWorkspace();
+            Assert.DoesNotContain("split:bottom", SplitKeys(workspace.Layout), StringComparison.Ordinal);
+
+            sidePanels.Set(LierneToolRegion.Bottom, pinned: true, collapsed: false);
+
+            Assert.Contains("split:bottom", SplitKeys(workspace.Layout), StringComparison.Ordinal);
+            Assert.False(sidePanels.Get(LierneToolRegion.Bottom).Collapsed);
+        });
+    }
+
+    [Fact]
     public async Task ShowsAndHidesABottomToolAlongsideTheHostContent()
     {
         var tool = new ToolWindowId("app.bottom");
@@ -830,6 +884,12 @@ public sealed class LierneShellRenderTests
         return new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
     }
 
+    private static string SplitKeys(DockNode node) => node switch
+    {
+        DockSplit split => $"{split.Key};{SplitKeys(split.First)};{SplitKeys(split.Second)}",
+        _ => string.Empty
+    };
+
     private static ParameterView ShellParameters => ParameterView.FromDictionary(new Dictionary<string, object?>
     {
         [nameof(LierneShell.StartContent)] =
@@ -1017,6 +1077,12 @@ public sealed class LierneShellRenderTests
         }
     }
 
+    public sealed class BottomToolComponent : LierneToolWindowComponent
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+            builder.AddContent(0, "bottom-dock-body");
+    }
+
     public sealed class TestToolbarComponent : LierneToolbarComponent
     {
         protected override void BuildRenderTree(RenderTreeBuilder builder)
@@ -1121,6 +1187,7 @@ public sealed class LierneShellRenderTests
         : Renderer(services, services.GetRequiredService<ILoggerFactory>())
     {
         private int _shellId;
+        private int _workspaceId = -1;
 
         public override Dispatcher Dispatcher { get; } = Dispatcher.CreateDefault();
         public int Batches { get; private set; }
@@ -1130,6 +1197,15 @@ public sealed class LierneShellRenderTests
             _shellId = AssignRootComponentId(InstantiateComponent(typeof(LierneShell)));
             return RenderRootComponentAsync(_shellId, ShellParameters);
         }
+
+        public Task StartWorkspaceAsync(Dictionary<string, object?> parameters)
+        {
+            _workspaceId = AssignRootComponentId(InstantiateComponent(typeof(LierneWorkspace)));
+            return RenderRootComponentAsync(_workspaceId, ParameterView.FromDictionary(parameters));
+        }
+
+        public LierneWorkspace GetRootWorkspace() =>
+            (LierneWorkspace)GetComponentState(_workspaceId).Component;
 
         public Task SetShellOptionsAsync(LierneShellOptions options) =>
             RenderRootComponentAsync(_shellId, ParameterView.FromDictionary(new Dictionary<string, object?>

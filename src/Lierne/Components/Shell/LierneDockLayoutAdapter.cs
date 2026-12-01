@@ -50,7 +50,8 @@ internal static class LierneDockLayoutAdapter
         bool showStartPage,
         bool hasBottom,
         DockNode? current = null,
-        IReadOnlyDictionary<string, double>? fractions = null)
+        IReadOnlyDictionary<string, double>? fractions = null,
+        bool showBottom = true)
     {
         var visible = new HashSet<ToolWindowId>();
         for (var index = 0; index < tools.Count; index++)
@@ -127,9 +128,11 @@ internal static class LierneDockLayoutAdapter
             SelectedDocument(LierneDockLocation.Left));
         var right = BuildRegion(LierneToolRegion.Right, documentKeys, panelKeys, panelStates,
             SelectedDocument(LierneDockLocation.Right));
-        var bottom = BuildBottom(BuildGroup("group:bottom.panels",
-            panelKeys.GetValueOrDefault(LierneToolRegion.Bottom),
-            panelStates.GetValueOrDefault(LierneToolRegion.Bottom)?.ToolKey, PanelPrefixLength), hasBottom);
+        var bottom = showBottom
+            ? BuildBottom(BuildGroup("group:bottom.panels",
+                panelKeys.GetValueOrDefault(LierneToolRegion.Bottom),
+                panelStates.GetValueOrDefault(LierneToolRegion.Bottom)?.ToolKey, PanelPrefixLength), hasBottom)
+            : null;
 
         DockNode layout = main;
         var mainWidth = 800d;

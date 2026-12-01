@@ -65,6 +65,28 @@ from the application alongside the title. The tab keeps its accessible name and 
 Lierne uses the same template in the workspace tab header for the center, left and right docks.
 The tab keeps its accessible name and close control.
 
+## Collapse the tool regions
+
+Set `EnableSidePanels` to pin, collapse and overlay the left and right regions. Set
+`EnableBottomPanel` to give the bottom region the same controls: its header carries pin and
+collapse buttons, its tabs are drawn at the bottom edge, and a collapsed bottom dock leaves a
+compact tab strip with the visible bottom tools.
+
+```razor
+@using Flare.Components.IDE
+
+<LierneShell EnableSidePanels="true"
+             EnableBottomPanel="true"
+             SideTabStripPlacement="TabStripPlacement.Bottom" />
+```
+
+Choosing a tab in the collapsed strip restores the dock and activates that tool.
+`BottomPanelCaption` replaces the default header and `BottomPanelRail` replaces the default strip;
+both receive a `LierneSidePanelContext` whose `Items` lists the bottom tools in dock order. The pin
+and collapse state is saved with the workspace, and `ShowBottomPanel` keeps controlling the host
+bottom surface independently. `EnableBottomPanel` does not change the side regions, and
+`EnableSidePanels` does not change the bottom region.
+
 ## Choose storage
 
 Register storage to restore preferences, keyboard shortcuts, panel layout and open documents.

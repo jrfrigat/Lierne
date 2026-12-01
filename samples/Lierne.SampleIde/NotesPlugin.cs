@@ -26,6 +26,8 @@ public sealed class NotesPlugin : ILiernePlugin
                 (version, json) => version == 1 ? json.GetString() : throw new JsonException("Unknown note version."))
         });
         builder.AddToolWindow(new ToolWindowDescriptor(new("sample.tools"), Text("tools"), null, typeof(NotesTool)));
+        builder.AddToolWindow(new ToolWindowDescriptor(
+            new("sample.output"), Text("output"), null, typeof(OutputTool), LierneToolRegion.Bottom));
         builder.AddSettingsPage(new SettingsPageDescriptor(page, Text("settings")));
         builder.AddSetting(new SettingDescriptor(NoteTitle, Text("noteTitle"), LierneSettingKind.Text, Page: page));
         builder.AddCommand(new CommandDescriptor(NewNote, Text("newNote"), DefaultShortcut: "Ctrl+Alt+N"), OpenNote);

@@ -77,6 +77,18 @@ public partial class LierneShell : IDisposable
     [Parameter]
     public Func<LierneToolRegion, LiernePanelState?>? InitialSidePanelState { get; set; }
 
+    /// <summary>Enables pin, collapse and the collapsed rail for the bottom dock.</summary>
+    [Parameter]
+    public bool EnableBottomPanel { get; set; }
+
+    /// <summary>Replaces the default header shown above the bottom dock.</summary>
+    [Parameter]
+    public RenderFragment<LierneSidePanelContext>? BottomPanelCaption { get; set; }
+
+    /// <summary>Replaces the default tab strip shown while the bottom dock is collapsed.</summary>
+    [Parameter]
+    public RenderFragment<LierneSidePanelContext>? BottomPanelRail { get; set; }
+
     /// <summary>Gets or sets a host command bar that replaces <see cref="LierneCommandBar"/>.</summary>
     [Parameter]
     public RenderFragment? CommandBarContent { get; set; }

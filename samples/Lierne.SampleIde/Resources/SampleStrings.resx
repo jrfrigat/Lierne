@@ -10,4 +10,6 @@
   <data name="noteTitle" xml:space="preserve"><value>Default note title</value></data>
   <data name="content" xml:space="preserve"><value>Note text</value></data>
   <data name="welcome" xml:space="preserve"><value>Open a note to start writing.</value></data>
+  <data name="output" xml:space="preserve"><value>Output</value></data>
+  <data name="outputText" xml:space="preserve"><value>Sample build output.</value></data>
 </root>

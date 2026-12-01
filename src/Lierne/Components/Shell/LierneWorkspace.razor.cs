@@ -36,6 +36,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     private RenderFragment? _pluginStartSurface;
     private RenderFragment? _pluginBottomSurface;
     private bool? _showStartPage;
+    private bool? _enableBottomPanel;
     private bool _hasBottomSurface;
     private string? _lastActiveId;
     private LierneDockLocation? _lastActiveLocation;
@@ -142,10 +143,13 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     protected override void OnParametersSet()
     {
         var hasBottom = ShowBottomPanel && BottomSurface is not null;
-        if (_showStartPage != ShowStartPage || _hasBottomSurface != hasBottom)
+        if (_enableBottomPanel != EnableBottomPanel ||
+            _showStartPage != ShowStartPage || _hasBottomSurface != hasBottom)
         {
+            _enableBottomPanel = EnableBottomPanel;
             _showStartPage = ShowStartPage;
             _hasBottomSurface = hasBottom;
+            _lastBottomCollapsed = BottomCollapsed;
             Refresh();
         }
     }
@@ -310,6 +314,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         SidePanels.Store(LierneToolRegion.Right,
             PersistentSidePanel(CoercePanel(layout.Right, PanelStates[LierneToolRegion.Right])));
         SidePanels.Store(LierneToolRegion.Bottom, CoercePanel(layout.Bottom, PanelStates[LierneToolRegion.Bottom]));
+        _lastBottomCollapsed = BottomCollapsed;
         foreach (var (location, key) in layout.Documents ?? [])
         {
             if (Enum.IsDefined(location) && (key is null || FindDocument(key)?.Location == location))
@@ -465,7 +470,8 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
             ShowStartPage,
             _hasBottomSurface,
             rebuildFractions ? null : _layout,
-            rebuildFractions ? _restoredFractions : null);
+            rebuildFractions ? _restoredFractions : null,
+            showBottom: !BottomCollapsed);
     }
 
     private void SyncSelection()
@@ -807,6 +813,18 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 
                 return !ReferenceEquals(change.Previous, change.Proposed);
             }
+        }
+
+        if (Entry(key) is { Kind: LierneDockEntryKind.Bottom })
+        {
+            var state = PanelStates[LierneToolRegion.Bottom];
+            if (state.ToolKey != LierneDockLayoutAdapter.BottomKey)
+            {
+                SidePanels.Store(LierneToolRegion.Bottom, state with { ToolKey = LierneDockLayoutAdapter.BottomKey });
+                return true;
+            }
+
+            return !ReferenceEquals(change.Previous, change.Proposed);
         }
 
         return false;

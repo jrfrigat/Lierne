@@ -49,6 +49,11 @@ else
                 </TabActionsTemplate>
             </FlareDockWorkspace>
         </FlareStack>
+        @if (BottomCollapsed)
+        {
+            var rail = CreateBottomRailContext();
+            @((BottomPanelRail ?? DefaultBottomRail)(rail))
+        }
     </FlareStack>
 }
 
@@ -67,10 +72,74 @@ else
                          OnClick="context.TogglePin" />
         <FlareIconButton Size="FlareSize.Xs"
                          Variant="ButtonVariant.Text"
-                         Icon="@(context.Region == LierneToolRegion.Left ? FlareIcons.ChevronLeft : FlareIcons.ChevronRight)"
+                         Icon="@(context.Region switch
+                         {
+                             LierneToolRegion.Left => FlareIcons.ChevronLeft,
+                             LierneToolRegion.Right => FlareIcons.ChevronRight,
+                             _ => FlareIcons.ExpandMore
+                         })"
                          AriaLabel="@collapseLabel"
                          Tooltip="@collapseLabel"
                          OnClick="context.ToggleCollapse" />
+    </text>;
+
+    private RenderFragment<LierneSidePanelContext> DefaultBottomCaption => context => @<text>
+        @{
+            var pinLabel = HostLabel(context.Pinned ? "unpinPanel" : "pinPanel");
+            var collapseLabel = HostLabel("collapsePanel");
+        }
+        <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.XXSmall"
+                    Padding="FlareSpacing.XXSmall" StretchFirst="true">
+            <FlareText Element="span">@context.Title</FlareText>
+            <FlareIconButton Size="FlareSize.Xs"
+                             Variant="ButtonVariant.Text"
+                             Icon="FlareIcons.PushPin"
+                             AriaLabel="@pinLabel"
+                             Tooltip="@pinLabel"
+                             aria-pressed="@(context.Pinned ? "true" : "false")"
+                             OnClick="context.TogglePin" />
+            <FlareIconButton Size="FlareSize.Xs"
+                             Variant="ButtonVariant.Text"
+                             Icon="FlareIcons.ExpandMore"
+                             AriaLabel="@collapseLabel"
+                             Tooltip="@collapseLabel"
+                             OnClick="context.ToggleCollapse" />
+        </FlareStack>
+    </text>;
+
+    private RenderFragment<LierneSidePanelContext> DefaultBottomRail => context => @<text>
+        @{
+            var expandLabel = $"{HostLabel("expandPanel")} {context.Title}";
+        }
+        <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.XXSmall"
+                    Padding="FlareSpacing.XXSmall" StretchFirst="true">
+            <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.XXSmall">
+                @foreach (var item in context.Items)
+                {
+                    <FlareButton Size="FlareSize.Xs"
+                                 Variant="ButtonVariant.Text"
+                                 Selected="@item.Active"
+                                 AriaLabel="@item.Title"
+                                 Tooltip="@item.Title"
+                                 OnClick="() => item.Open.InvokeAsync()">
+                        <LeadingIcon>
+                            @if (item.Icon is { } icon)
+                            {
+                                <FlareIconView Value="icon" Size="0.875rem" />
+                            }
+                        </LeadingIcon>
+                        <ChildContent>@item.Title</ChildContent>
+                    </FlareButton>
+                }
+            </FlareStack>
+            <FlareIconButton Size="FlareSize.Xs"
+                             Variant="ButtonVariant.Text"
+                             Icon="FlareIcons.ExpandLess"
+                             AriaLabel="@expandLabel"
+                             Tooltip="@expandLabel"
+                             aria-expanded="false"
+                             OnClick="context.ToggleCollapse" />
+        </FlareStack>
     </text>;
 
     private RenderFragment<LierneSidePanelContext> DefaultSideRail => context => @<text>

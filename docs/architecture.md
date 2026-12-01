@@ -454,6 +454,11 @@ resourceManager))`. Строки живут в embedded `.resx`: нейтрал�
 - видимые tool windows группируются по `PanelPlacement.Region`, `PanelSlot` и `Order`;
 - хост-контент нижней панели и стартовая поверхность - отдельные dock-элементы, которые
   нельзя закрыть или переместить; `CanRequest` запрещает такие переходы;
+- боковые регионы можно закрепить, свернуть в боковую полосу или открыть поверх рабочей области
+  (`EnableSidePanels`), а нижний регион - свернуть в полосу вкладок (`EnableBottomPanel`);
+  свёрнутый нижний док исключается из раскладки, `BottomRailItems` собирает его вкладки, включая
+  хост-поверхность, а выбор вкладки возвращает `ToolKey` и раскрывает док. Состояние
+  `Size/Pinned/Collapsed/ToolKey` нижнего региона входит в `LierneWorkspaceLayout.Bottom`;
 - drag, split, reorder, resize и закрытие приходят как `DockLayoutChange`; workspace
   переводит их в `ILierneDocumentService`, `IPanelService` и `ILierneToolWindowService`,
   сохраняет принятую топологию сессии и записывает workspace;

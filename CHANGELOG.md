@@ -2,6 +2,12 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## Unreleased
+
+### Added
+
+- Collapse the bottom dock into a tab strip below the workspace. `EnableBottomPanel` adds pin and collapse controls to the bottom header, draws bottom tabs at the lower edge, and restores the dock with the chosen tool when a rail tab is selected. `BottomPanelCaption` and `BottomPanelRail` replace the default header and strip, and the collapsed state is saved with the workspace.
+
 ## 0.3.0
 
 ### Added
