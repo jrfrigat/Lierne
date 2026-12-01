@@ -3,6 +3,9 @@ namespace Lierne;
 /// <summary>Controls the expansion and pinning of the tool regions in one workspace.</summary>
 public sealed class LierneSidePanelService
 {
+    private static readonly LierneToolRegion[] Regions =
+        [LierneToolRegion.Left, LierneToolRegion.Right, LierneToolRegion.Bottom];
+
     private readonly Dictionary<LierneToolRegion, LiernePanelState> _states = new()
     {
         [LierneToolRegion.Left] = new(270),
@@ -17,6 +20,8 @@ public sealed class LierneSidePanelService
     public LiernePanelState Get(LierneToolRegion region) => _states[region];
 
     /// <summary>Changes the pin and expansion state of a panel region.</summary>
+    /// <remarks>Only one unpinned expanded region - an auto-hide flyout - is open at a time:
+    /// opening another flyout collapses the previous one back to its rail.</remarks>
     /// <param name="region">The left, right or bottom region.</param>
     /// <param name="pinned">Whether an expanded region reserves space in the workspace.</param>
     /// <param name="collapsed">Whether the region is reduced to its rail.</param>
@@ -28,14 +33,21 @@ public sealed class LierneSidePanelService
         }
 
         var changed = false;
-        if (region is LierneToolRegion.Left or LierneToolRegion.Right && !pinned && !collapsed)
+        if (!pinned && !collapsed)
         {
-            var other = region == LierneToolRegion.Left ? LierneToolRegion.Right : LierneToolRegion.Left;
-            var otherState = Get(other);
-            if (!otherState.Pinned && !otherState.Collapsed)
+            foreach (var other in Regions)
             {
-                Store(other, otherState with { Collapsed = true });
-                changed = true;
+                if (other == region)
+                {
+                    continue;
+                }
+
+                var otherState = Get(other);
+                if (!otherState.Pinned && !otherState.Collapsed)
+                {
+                    Store(other, otherState with { Collapsed = true });
+                    changed = true;
+                }
             }
         }
 
