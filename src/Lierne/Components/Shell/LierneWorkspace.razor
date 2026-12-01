@@ -49,11 +49,6 @@ else
                 </TabActionsTemplate>
             </FlareDockWorkspace>
         </FlareStack>
-        @if (BottomCollapsed)
-        {
-            var rail = CreateBottomRailContext();
-            @((BottomPanelRail ?? DefaultBottomRail)(rail))
-        }
     </FlareStack>
 }
 

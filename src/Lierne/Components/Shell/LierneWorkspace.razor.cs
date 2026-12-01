@@ -149,7 +149,6 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
             _enableBottomPanel = EnableBottomPanel;
             _showStartPage = ShowStartPage;
             _hasBottomSurface = hasBottom;
-            _lastBottomCollapsed = BottomCollapsed;
             Refresh();
         }
     }
@@ -314,7 +313,6 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         SidePanels.Store(LierneToolRegion.Right,
             PersistentSidePanel(CoercePanel(layout.Right, PanelStates[LierneToolRegion.Right])));
         SidePanels.Store(LierneToolRegion.Bottom, CoercePanel(layout.Bottom, PanelStates[LierneToolRegion.Bottom]));
-        _lastBottomCollapsed = BottomCollapsed;
         foreach (var (location, key) in layout.Documents ?? [])
         {
             if (Enum.IsDefined(location) && (key is null || FindDocument(key)?.Location == location))
@@ -470,8 +468,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
             ShowStartPage,
             _hasBottomSurface,
             rebuildFractions ? null : _layout,
-            rebuildFractions ? _restoredFractions : null,
-            showBottom: !BottomCollapsed);
+            rebuildFractions ? _restoredFractions : null);
     }
 
     private void SyncSelection()

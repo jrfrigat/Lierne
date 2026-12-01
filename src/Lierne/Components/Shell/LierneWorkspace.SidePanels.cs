@@ -48,8 +48,6 @@ public partial class LierneWorkspace
     [Parameter]
     public RenderFragment<LierneSidePanelContext>? BottomPanelRail { get; set; }
 
-    private bool _lastBottomCollapsed;
-
     private static bool IsSideRegion(LierneToolRegion region) =>
         region is LierneToolRegion.Left or LierneToolRegion.Right;
 
@@ -57,12 +55,8 @@ public partial class LierneWorkspace
         (EnableSidePanels && IsSideRegion(region)) ||
         (EnableBottomPanel && region == LierneToolRegion.Bottom);
 
-    private bool BottomCollapsed =>
-        EnableBottomPanel && SidePanels.Get(LierneToolRegion.Bottom).Collapsed;
-
     private void InitializeSidePanels()
     {
-        _lastBottomCollapsed = BottomCollapsed;
         if (InitialSidePanelState is { } initial)
         {
             if (EnableSidePanels)
@@ -110,12 +104,6 @@ public partial class LierneWorkspace
             return;
         }
 
-        if (_lastBottomCollapsed != BottomCollapsed)
-        {
-            _lastBottomCollapsed = BottomCollapsed;
-            Refresh(forceLayout: true);
-        }
-
         SaveWorkspace();
         StateHasChanged();
     });
@@ -127,7 +115,7 @@ public partial class LierneWorkspace
             return;
         }
 
-        SidePanels.Set(region, region == LierneToolRegion.Bottom || state.Pinned, collapsed: false);
+        SidePanels.Set(region, state.Pinned, collapsed: false);
     }
 
     private void OnVisibleToolShown(ToolWindowId tool)
@@ -165,6 +153,7 @@ public partial class LierneWorkspace
                     : CompressDockTabs(group) ? SideTabStripPlacement : TabStripPlacement.Top),
         [nameof(FlareDockWorkspace.StartPanel)] = GetSidePanel(LierneToolRegion.Left, "split:left"),
         [nameof(FlareDockWorkspace.EndPanel)] = GetSidePanel(LierneToolRegion.Right, "split:right"),
+        [nameof(FlareDockWorkspace.BottomPanel)] = GetBottomPanel("split:bottom"),
         [nameof(FlareDockWorkspace.GroupCaptionTemplate)] =
             (Func<DockGroup, RenderFragment?>)(group =>
             {
@@ -181,7 +170,7 @@ public partial class LierneWorkspace
             : null,
         [nameof(FlareDockWorkspace.GroupActionsTemplate)] =
             EnableSidePanels && (SidePanelCaption is null || SidePanelActions is not null) ? RenderSideActions : null,
-        [nameof(FlareDockWorkspace.SideRailTemplate)] = EnableSidePanels ? RenderSideRail : null,
+        [nameof(FlareDockWorkspace.SideRailTemplate)] = EnableSidePanels || EnableBottomPanel ? RenderSideRail : null,
         [nameof(FlareDockWorkspace.OverlayDismissed)] = EventCallback.Factory.Create<DockPanelSide>(this, DismissSideOverlay)
     };
 
@@ -198,8 +187,25 @@ public partial class LierneWorkspace
         return new DockSidePanel(key, mode);
     }
 
-    private static LierneToolRegion ToolRegion(DockPanelSide side) =>
-        side == DockPanelSide.Start ? LierneToolRegion.Left : LierneToolRegion.Right;
+    private DockSidePanel? GetBottomPanel(string key)
+    {
+        if (!EnableBottomPanel || FindSplit(_layout, key) is null)
+        {
+            return null;
+        }
+
+        var state = SidePanels.Get(LierneToolRegion.Bottom);
+        var mode = state.Collapsed ? DockSidePanelMode.Collapsed :
+            state.Pinned ? DockSidePanelMode.Docked : DockSidePanelMode.Overlay;
+        return new DockSidePanel(key, mode);
+    }
+
+    private static LierneToolRegion ToolRegion(DockPanelSide side) => side switch
+    {
+        DockPanelSide.Start => LierneToolRegion.Left,
+        DockPanelSide.End => LierneToolRegion.Right,
+        _ => LierneToolRegion.Bottom
+    };
 
     private void DismissSideOverlay(DockPanelSide side)
     {
@@ -238,8 +244,7 @@ public partial class LierneWorkspace
         }
 
         var state = SidePanels.Get(region);
-        var collapsed = !state.Collapsed;
-        SidePanels.Set(region, state.Pinned || (region == LierneToolRegion.Bottom && !collapsed), collapsed);
+        SidePanels.Set(region, state.Pinned, !state.Collapsed);
     }
 
     private DockGroup? SideControlGroup(LierneToolRegion region) => FirstGroup(SideBranch(region));
@@ -280,6 +285,12 @@ public partial class LierneWorkspace
 
     private RenderFragment<DockPanelSide> RenderSideRail => side => builder =>
     {
+        if (side == DockPanelSide.Bottom)
+        {
+            builder.AddContent(0, (BottomPanelRail ?? DefaultBottomRail)(CreateBottomRailContext()));
+            return;
+        }
+
         var region = ToolRegion(side);
         if (SideBranch(region) is { } branch && FirstGroup(branch) is { } group)
         {
@@ -444,7 +455,6 @@ public partial class LierneWorkspace
         SidePanels.Store(LierneToolRegion.Bottom, state with
         {
             ToolKey = toolKey,
-            Pinned = true,
             Collapsed = false
         });
         SidePanels.NotifyChanged();

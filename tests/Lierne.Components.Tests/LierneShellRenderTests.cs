@@ -201,7 +201,14 @@ public sealed class LierneShellRenderTests
         });
 
         Assert.Contains("Bottom rail: Bottom tool", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("bottom-dock-body", html, StringComparison.Ordinal);
+        // The dock keeps the pane in the layout so Flare can overlay it later; collapsed means the
+        // pane is hidden rather than absent.
+        var bodyIndex = html.IndexOf("bottom-dock-body", StringComparison.Ordinal);
+        Assert.True(bodyIndex >= 0);
+        var sectionStart = html.LastIndexOf("<section", bodyIndex, StringComparison.Ordinal);
+        Assert.True(sectionStart >= 0);
+        var sectionEnd = html.IndexOf('>', sectionStart);
+        Assert.Contains("hidden", html[sectionStart..sectionEnd], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -225,11 +232,16 @@ public sealed class LierneShellRenderTests
                 [nameof(LierneWorkspace.InitialSidePanelState)] = initialState
             });
             var workspace = renderer.GetRootWorkspace();
-            Assert.DoesNotContain("split:bottom", SplitKeys(workspace.Layout), StringComparison.Ordinal);
-
-            sidePanels.Set(LierneToolRegion.Bottom, pinned: true, collapsed: false);
-
             Assert.Contains("split:bottom", SplitKeys(workspace.Layout), StringComparison.Ordinal);
+            Assert.Equal(DockSidePanelMode.Collapsed, renderer.GetDockWorkspace().BottomPanel?.Mode);
+        });
+
+        sidePanels.Set(LierneToolRegion.Bottom, pinned: true, collapsed: false);
+
+        await renderer.Dispatcher.InvokeAsync(() =>
+        {
+            Assert.Contains("split:bottom", SplitKeys(renderer.GetRootWorkspace().Layout), StringComparison.Ordinal);
+            Assert.Equal(DockSidePanelMode.Docked, renderer.GetDockWorkspace().BottomPanel?.Mode);
             Assert.False(sidePanels.Get(LierneToolRegion.Bottom).Collapsed);
         });
     }
@@ -1206,6 +1218,10 @@ public sealed class LierneShellRenderTests
 
         public LierneWorkspace GetRootWorkspace() =>
             (LierneWorkspace)GetComponentState(_workspaceId).Component;
+
+        public FlareDockWorkspace GetDockWorkspace() =>
+            FindIn<FlareDockWorkspace>(_workspaceId) ??
+            throw new InvalidOperationException("The workspace did not render a dock workspace.");
 
         public Task SetShellOptionsAsync(LierneShellOptions options) =>
             RenderRootComponentAsync(_shellId, ParameterView.FromDictionary(new Dictionary<string, object?>
