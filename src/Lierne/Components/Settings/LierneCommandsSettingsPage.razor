@@ -5,6 +5,7 @@
 @inject LiernePluginCatalog Catalog
 @inject ILierneShortcutService Shortcuts
 @inject ILierneLocalizer Localizer
+@inject IEnumerable<ILierneSettingsErrorHandler> ErrorHandlers
 @inject IEnumerable<ILierneCommandSettingsSource> Sources
 
 @{
@@ -144,9 +145,9 @@
         });
         if (!result.Success)
         {
-            _error = result.ErrorCode is { } code
-                ? Localizer.GetError(code, result.ErrorMessage)
-                : result.ErrorMessage;
+            _error = SettingsErrorPresentation.Report(
+                ErrorHandlers, Localizer, "settings.shortcut",
+                result.ErrorCode ?? "lattice.shortcut.invalid_gesture", result.ErrorMessage);
         }
 
         return Task.CompletedTask;

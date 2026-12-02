@@ -8,6 +8,7 @@
 @implements IAsyncDisposable
 @inject LierneSettingsTransfer Transfer
 @inject ILierneLocalizer Localizer
+@inject IEnumerable<ILierneSettingsErrorHandler> ErrorHandlers
 @inject IServiceProvider Services
 @inject IJSRuntime JS
 
@@ -152,7 +153,7 @@
             _isError = false;
             _message = Text("transferExported");
         }
-        catch (Exception exception) when (exception is JSException or InvalidOperationException)
+        catch (Exception exception) when (exception is JSException or InvalidOperationException or IOException)
         {
             ShowError("lattice.settings.export_failed", exception.Message);
         }
@@ -207,7 +208,10 @@
     private void ShowError(string? code, string? fallback)
     {
         _isError = true;
-        _message = Localizer.GetError(code ?? "lattice.settings.import_failed", fallback);
+        var source = _importStatus ? "settings.import" : "settings.export";
+        var fallbackCode = _importStatus ? "lattice.settings.import_failed" : "lattice.settings.export_failed";
+        _message = SettingsErrorPresentation.Report(
+            ErrorHandlers, Localizer, source, code ?? fallbackCode, fallback);
     }
 
     /// <inheritdoc />

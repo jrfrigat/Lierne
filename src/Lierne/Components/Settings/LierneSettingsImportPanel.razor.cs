@@ -24,6 +24,7 @@ public partial class LierneSettingsImportPanel
 
     [Inject] private LierneSettingsTransfer Transfer { get; set; } = default!;
     [Inject] private ILierneLocalizer Localizer { get; set; } = default!;
+    [Inject] private IEnumerable<ILierneSettingsErrorHandler> ErrorHandlers { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
 
     /// <summary>Gets or sets the prepared <c>lattice.settings</c> JSON document to import.</summary>
@@ -166,6 +167,8 @@ public partial class LierneSettingsImportPanel
     private void ShowError(string? code, string? fallback)
     {
         _isError = true;
-        _message = Localizer.GetError(code ?? "lattice.settings.import_failed", fallback);
+        _message = SettingsErrorPresentation.Report(
+            ErrorHandlers, Localizer, "settings.import",
+            code ?? "lattice.settings.import_failed", fallback);
     }
 }

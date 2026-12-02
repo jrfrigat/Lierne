@@ -80,6 +80,25 @@ public sealed class LierneSettingsImportPanelTests
         Assert.DoesNotContain("Select all", html, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InvalidDocumentIsReportedToTheHostAndOnlyShownInlineWhenUnhandled(bool handled)
+    {
+        var handler = new RecordingSettingsErrorHandler(handled);
+        await using var provider = BuildProvider(State(), handler);
+
+        var html = await RenderHtmlAsync(provider, Parameters("{", "broken.json"));
+
+        var error = Assert.Single(handler.Errors);
+        Assert.Equal("settings.import", error.Source);
+        Assert.Equal("lattice.settings.invalid_json", error.Code);
+        Assert.Contains("not valid JSON", error.Message, StringComparison.Ordinal);
+        Assert.NotNull(error.Details);
+        Assert.Equal(!handled, html.Contains(error.Message, StringComparison.Ordinal));
+        Assert.DoesNotContain("Import selected sections", html, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task DocumentWithoutSectionsShowsTheEmptyMessage()
     {
@@ -131,10 +150,18 @@ public sealed class LierneSettingsImportPanelTests
         return ParameterView.FromDictionary(values);
     }
 
-    private static ServiceProvider BuildProvider(Dictionary<string, string> state)
+    private static ServiceProvider BuildProvider(
+        Dictionary<string, string> state,
+        ILierneSettingsErrorHandler? handler = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        if (handler is not null)
+        {
+            services.AddSingleton(handler);
+        }
+
+
         services.AddSingleton<IFlareLocalization>(new TestLocalization());
         services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(new ModuleJsRuntime());
         services.AddSingleton<NavigationManager>(new TestNavigationManager());
@@ -152,6 +179,17 @@ public sealed class LierneSettingsImportPanelTests
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
         return WebUtility.HtmlDecode(await renderer.Dispatcher.InvokeAsync(async () =>
             (await renderer.RenderComponentAsync<LierneSettingsImportPanel>(parameters)).ToHtmlString()));
+    }
+
+    private sealed class RecordingSettingsErrorHandler(bool handled) : ILierneSettingsErrorHandler
+    {
+        public List<LierneSettingsError> Errors { get; } = [];
+
+        public bool TryHandle(LierneSettingsError error)
+        {
+            Errors.Add(error);
+            return handled;
+        }
     }
 
     private sealed class TransferPlugin(Dictionary<string, string> state) : ILiernePlugin

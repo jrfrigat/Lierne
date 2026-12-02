@@ -5,6 +5,7 @@
 @inject LiernePluginCatalog Catalog
 @inject ISettingsStore Settings
 @inject ILierneLocalizer Localizer
+@inject IEnumerable<ILierneSettingsErrorHandler> ErrorHandlers
 
 <FlareSettings Categories="@_categories"
                SelectedId="@_selectedId"

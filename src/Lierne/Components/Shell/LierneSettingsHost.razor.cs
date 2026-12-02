@@ -105,9 +105,9 @@ public partial class LierneSettingsHost : IDisposable
         var result = Settings.Set(setting.Key, value);
         _error = result.Success
             ? null
-            : result.ErrorCode is { } code
-                ? Localizer.GetError(code, result.ErrorMessage)
-                : result.ErrorMessage;
+            : SettingsErrorPresentation.Report(
+                ErrorHandlers, Localizer, "settings.value",
+                result.ErrorCode ?? "lattice.settings.invalid_value", result.ErrorMessage);
     }
 
     private sealed record SettingsGroupNode(
