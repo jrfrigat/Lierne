@@ -9,7 +9,7 @@ item, or a component for a supported slot.
 
 The workspace maps documents and tool windows to `FlareDockWorkspace`. Users can move tabs, split
 groups, reorder and resize them; Lierne accepts the change and updates the document and panel
-services. Lierne targets Flare 0.64.0; `FlareDockWorkspace` has been part of Flare since 0.61.0.
+services. Lierne requires Flare 0.65.1 or later.
 
 ## Compose the shell
 

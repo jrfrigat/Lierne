@@ -500,7 +500,7 @@ Design 3). `AddLierneComponents()` регистрирует резолвер, с
 от Flare.
 
 Generic docking входит в сборку `Flare.Components.IDE` с версии 0.61.0, где появился
-`FlareDockWorkspace`. `Directory.Packages.props` привязывает 0.64.0; локальная сборка
+`FlareDockWorkspace`. `Directory.Packages.props` фиксирует версию 0.65.1. Локальная сборка
 против sibling checkout Flare включается через `UseLocalFlare`.
 
 ### 4.6 Сохранение состояния

@@ -465,7 +465,15 @@ public partial class LierneWorkspace
         return items.AsReadOnly();
     }
 
-    private async Task OpenBottomItemAsync(string key)
+    private async Task PreviewBottomRailTabAsync(IReadOnlyList<LierneSidePanelItem> items, TabInteractionEventArgs args)
+    {
+        // Flare invokes the preview for both keyboard navigation and clicks on a different tab.
+        args.Cancel = args.InteractionType != TabInteractionType.Activate ||
+                      (uint)args.PanelIndex >= (uint)items.Count ||
+                      !await OpenBottomItemAsync(items[args.PanelIndex].Key);
+    }
+
+    private async Task<bool> OpenBottomItemAsync(string key)
     {
         // The rail is the only tab strip while the dock is unpinned, so opening an item has to
         // select it in the layout itself; storing the tool key alone would leave the active pane
@@ -475,13 +483,13 @@ public partial class LierneWorkspace
             FindItemGroup(branch, key) is not { } group ||
             !CanRequest(DockAction.Activate, key, group.Key))
         {
-            return;
+            return false;
         }
 
         var previous = _layout;
         if (LierneDockLayoutAdapter.SelectItem(previous, key) is not { } proposed)
         {
-            return;
+            return false;
         }
 
         await ApplyChangeAsync(new DockLayoutChange(DockAction.Activate, key, group.Key, previous, proposed));
@@ -489,6 +497,9 @@ public partial class LierneWorkspace
             FindItemGroup(current, key)?.ActiveKey == key)
         {
             RevealSidePanel(LierneToolRegion.Bottom);
+            return true;
         }
+
+        return false;
     }
 }

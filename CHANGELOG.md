@@ -2,16 +2,24 @@
 
 [Русский](CHANGELOG.ru.md)
 
-## Unreleased
+## 0.4.0
 
 ### Added
 
-- Collapse the bottom dock into a tab strip below the workspace. `EnableBottomPanel` adds pin and collapse controls to the bottom header and draws the bottom tabs at the lower edge. Selecting a rail tab opens the dock without changing its pin state: an unpinned dock opens as an overlay above the rail and closes on Escape or a click outside, while pinning it keeps it docked. The dock spans the full shell width below the side regions, so the side rails end above it, and while it is unpinned its rail is the only tab strip: the pane's own tabs appear only when the dock is pinned. `BottomPanelCaption` and `BottomPanelRail` replace the default header and strip, and the pin and collapse state is saved with the workspace.
+- Collapse the bottom dock into a tab strip below the workspace. `EnableBottomPanel` adds pin and collapse controls. Selecting a rail tab opens the dock in its current pin state. The unpinned dock opens above the rail and closes on Escape, a click outside or opening another unpinned panel. With unpinned tabs hidden, the rail serves as the only tab strip. `BottomPanelCaption` and `BottomPanelRail` customize the header and strip. The workspace remembers the pin state and selected tool.
 - Configure the dock layout and tab presentation per panel with `LierneDockOptions`. `LierneDockLayout` chooses whether the bottom dock spans the full width or sits between the side docks, and `LiernePanelTabsOptions` on `Left`, `Right` and `Bottom` sets the placement, pinned and collapsed tab variants, and label rotation. The options reuse the Flare tab types, so a host can move a panel's tabs to any edge in any visual variant, and custom rail templates receive the same values through `LierneSidePanelContext`.
+
+### Changed
+
+- Lierne now requires Flare 0.65.1 or later. Update any Flare packages pinned to earlier versions in the host. The default bottom rail uses the Flare tab strip with keyboard navigation.
+
+### Fixed
+
+- An open bottom overlay covers the parts of the side rails it overlaps. The uncovered parts remain clickable.
 
 ### Breaking changes
 
-- `LierneShell.SideTabStripPlacement` is removed; pass `DockOptions` instead. The Lierne `TabStripPlacement` type is gone, and dock tabs take Flare's `TabsPlacement`, `TabsVariant` and `TabLabelRotation` per group.
+- Replace `LierneShell.SideTabStripPlacement` with `DockOptions`. Use Flare's `TabsPlacement`, `TabsVariant` and `TabLabelRotation` to configure each dock group.
 
 ## 0.3.0
 

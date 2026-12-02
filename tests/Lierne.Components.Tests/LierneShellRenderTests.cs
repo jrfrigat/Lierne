@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Flare.Abstractions;
+using Flare.Components;
 using Flare.Components.IDE;
 using Flare.Extensions;
 using Flare.Icons;
@@ -243,6 +244,55 @@ public sealed class LierneShellRenderTests
             Assert.Contains("split:bottom", SplitKeys(renderer.GetRootWorkspace().Layout), StringComparison.Ordinal);
             Assert.Equal(DockSidePanelMode.Docked, renderer.GetDockWorkspace().BottomPanel?.Mode);
             Assert.False(sidePanels.Get(LierneToolRegion.Bottom).Collapsed);
+        });
+    }
+
+    [Fact]
+    public async Task BottomRailReopensItsSelectedTabAndOpensAnotherWithTheKeyboard()
+    {
+        var first = new ToolWindowId("app.bottom.first");
+        var second = new ToolWindowId("app.bottom.second");
+        await using var provider = BuildProvider(new TestContribution("app.bottom", builder =>
+        {
+            builder.AddToolWindow(new ToolWindowDescriptor(first, StringKey.Literal("First tool"),
+                null, typeof(BottomToolComponent), LierneToolRegion.Bottom, DefaultVisible: true));
+            builder.AddToolWindow(new ToolWindowDescriptor(second, StringKey.Literal("Second tool"),
+                null, typeof(BottomToolComponent), LierneToolRegion.Bottom, DefaultVisible: true));
+        }));
+        var sidePanels = provider.GetRequiredService<LierneSidePanelService>();
+        Func<LierneToolRegion, LiernePanelState?> initialState = region =>
+            region == LierneToolRegion.Bottom ? new LiernePanelState(150, Pinned: false, Collapsed: true) : null;
+        var options = new LierneDockOptions(Bottom: new LiernePanelTabsOptions(
+            CollapsedVariant: TabsVariant.Outlined, Rotation: TabLabelRotation.Rotate180));
+        await using var renderer = new InteractiveRenderer(provider);
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartWorkspaceAsync(new Dictionary<string, object?>
+            {
+                [nameof(LierneWorkspace.EnableBottomPanel)] = true,
+                [nameof(LierneWorkspace.ShowUnpinnedSideTabs)] = false,
+                [nameof(LierneWorkspace.InitialSidePanelState)] = initialState,
+                [nameof(LierneWorkspace.DockOptions)] = options
+            });
+
+            var rail = renderer.GetBottomRail();
+            Assert.Equal(TabsPlacement.Bottom, rail.Placement);
+            Assert.Equal(TabsVariant.Outlined, rail.Variant);
+            Assert.Equal(TabLabelRotation.Rotate180, rail.LabelRotation);
+            Assert.Equal(LierneDockLayoutAdapter.PanelKey(first), rail.ActiveKey);
+            Assert.Equal(DockSidePanelMode.Collapsed, renderer.GetDockWorkspace().BottomPanel?.Mode);
+
+            await renderer.GetBottomRailTab(rail.ActiveKey!).OnClick.InvokeAsync();
+            Assert.Equal(DockSidePanelMode.Overlay, renderer.GetDockWorkspace().BottomPanel?.Mode);
+
+            await renderer.GetDockWorkspace().OverlayDismissed.InvokeAsync(DockPanelSide.Bottom);
+            Assert.Equal(DockSidePanelMode.Collapsed, renderer.GetDockWorkspace().BottomPanel?.Mode);
+
+            await renderer.GetBottomRail().OnTabNavigation("ArrowRight", rtl: false);
+            Assert.Equal(DockSidePanelMode.Overlay, renderer.GetDockWorkspace().BottomPanel?.Mode);
+            Assert.Equal(second.Value, sidePanels.Get(LierneToolRegion.Bottom).ToolKey);
+            Assert.Equal(LierneDockLayoutAdapter.PanelKey(second), renderer.GetBottomRail().ActiveKey);
         });
     }
 
@@ -1197,14 +1247,20 @@ public sealed class LierneShellRenderTests
     }
 
 #pragma warning disable BL0006 // Test the interactive rendering lifecycle without a browser.
-    private sealed class InteractiveRenderer(IServiceProvider services)
-        : Renderer(services, services.GetRequiredService<ILoggerFactory>())
+    private sealed class InteractiveRenderer : Renderer
     {
         private int _shellId;
         private int _workspaceId = -1;
 
         public override Dispatcher Dispatcher { get; } = Dispatcher.CreateDefault();
         public int Batches { get; private set; }
+
+        public InteractiveRenderer(IServiceProvider services)
+            : base(services, services.GetRequiredService<ILoggerFactory>())
+        {
+            ElementReferenceContext = new WebElementReferenceContext(
+                services.GetRequiredService<Microsoft.JSInterop.IJSRuntime>());
+        }
 
         public Task StartAsync()
         {
@@ -1225,6 +1281,14 @@ public sealed class LierneShellRenderTests
             FindIn<FlareDockWorkspace>(_workspaceId) ??
             throw new InvalidOperationException("The workspace did not render a dock workspace.");
 
+        public FlareTabs GetBottomRail() =>
+            FindIn<FlareTabs>(_workspaceId, tabs => tabs.BarOnly) ??
+            throw new InvalidOperationException("The workspace did not render a bottom rail.");
+
+        public FlareTab GetBottomRailTab(string key) =>
+            FindIn<FlareTab>(_workspaceId, tab => tab.Key == key) ??
+            throw new InvalidOperationException("The workspace did not render the requested rail tab.");
+
         public Task SetShellOptionsAsync(LierneShellOptions options) =>
             RenderRootComponentAsync(_shellId, ParameterView.FromDictionary(new Dictionary<string, object?>
             {
@@ -1240,7 +1304,7 @@ public sealed class LierneShellRenderTests
         private T Find<T>(string name) where T : class, IComponent =>
             FindIn<T>(_shellId) ?? throw new InvalidOperationException($"The shell did not render a {name}.");
 
-        private T? FindIn<T>(int componentId) where T : class, IComponent
+        private T? FindIn<T>(int componentId, Func<T, bool>? matches = null) where T : class, IComponent
         {
             var frames = GetCurrentRenderTreeFrames(componentId);
             for (var index = 0; index < frames.Count; index++)
@@ -1251,12 +1315,12 @@ public sealed class LierneShellRenderTests
                     continue;
                 }
 
-                if (frame.Component is T component)
+                if (frame.Component is T component && (matches is null || matches(component)))
                 {
                     return component;
                 }
 
-                if (frame.ComponentId != 0 && FindIn<T>(frame.ComponentId) is { } nested)
+                if (frame.ComponentId != 0 && FindIn(frame.ComponentId, matches) is { } nested)
                 {
                     return nested;
                 }
