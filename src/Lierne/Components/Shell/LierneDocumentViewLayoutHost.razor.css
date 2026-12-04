@@ -1,0 +1,13 @@
+.lierne-document-view-layout {
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+    min-block-size: 0;
+    min-inline-size: 0;
+}
+
+/* The host-supplied add-view affordance belongs to the tab run; it keeps the tab padding of the
+   bar rather than adding a second inset. */
+.lierne-document-view-layout ::deep .flare-tabs__bar-trailing {
+    padding-inline: 0;
+}

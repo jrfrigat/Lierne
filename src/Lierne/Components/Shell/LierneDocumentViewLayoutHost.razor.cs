@@ -37,14 +37,47 @@ public partial class LierneDocumentViewLayoutHost
     [Parameter, EditorRequired]
     public LierneDocumentViewLayoutNode Node { get; set; } = default!;
 
+    /// <summary>
+    /// Gets or sets the host template for the trailing content of a tab strip. When set and the group
+    /// has available views, the host renders its own add-view affordance; otherwise the default
+    /// Lierne menu is used.
+    /// </summary>
+    [Parameter]
+    public RenderFragment<LierneDocumentViewGroupContext>? TabsEnd { get; set; }
+
     private LierneDocumentViewGroup? Group(int index) =>
         index >= 0 && index < Layout.Groups.Count ? Layout.Groups[index] : null;
 
     private LierneDocumentViewSplit? Split(int index) =>
         index >= 0 && index < Layout.Splits.Count ? Layout.Splits[index] : null;
 
-    private static TabsPlacement ToTabsPlacement(DocumentViewTabPlacement placement) =>
-        placement == DocumentViewTabPlacement.Bottom ? TabsPlacement.Bottom : TabsPlacement.Top;
+    private static TabsPlacement ToTabsPlacement(DocumentViewTabPlacement placement) => placement switch
+    {
+        DocumentViewTabPlacement.Bottom => TabsPlacement.Bottom,
+        DocumentViewTabPlacement.Left => TabsPlacement.Left,
+        DocumentViewTabPlacement.Right => TabsPlacement.Right,
+        _ => TabsPlacement.Top
+    };
+
+    private static TabsVariant ToTabsVariant(DocumentViewTabVariant variant) => variant switch
+    {
+        DocumentViewTabVariant.Underline => TabsVariant.Underline,
+        DocumentViewTabVariant.Primary => TabsVariant.Primary,
+        DocumentViewTabVariant.Secondary => TabsVariant.Secondary,
+        DocumentViewTabVariant.Text => TabsVariant.Text,
+        DocumentViewTabVariant.Tonal => TabsVariant.Tonal,
+        DocumentViewTabVariant.Filled => TabsVariant.Filled,
+        DocumentViewTabVariant.Outlined => TabsVariant.Outlined,
+        _ => TabsVariant.Default
+    };
+
+    private static TabLabelRotation ToRotation(DocumentViewTabRotation rotation) => rotation switch
+    {
+        DocumentViewTabRotation.Rotate90 => TabLabelRotation.Rotate90,
+        DocumentViewTabRotation.Rotate180 => TabLabelRotation.Rotate180,
+        DocumentViewTabRotation.Rotate270 => TabLabelRotation.Rotate270,
+        _ => TabLabelRotation.None
+    };
 
     private static SplitPaneOrientation ToSplitPaneOrientation(DocumentViewSplitAxis axis) =>
         axis == DocumentViewSplitAxis.Vertical

@@ -32,6 +32,10 @@ public partial class LierneShell : IDisposable
     [Parameter]
     public RenderFragment<LierneDocumentHeaderContext>? DocumentHeaderContent { get; set; }
 
+    /// <summary>Gets or sets the host template for the trailing content of document view tab strips.</summary>
+    [Parameter]
+    public RenderFragment<LierneDocumentViewGroupContext>? DocumentViewTabsEnd { get; set; }
+
     /// <summary>Gets or sets which surfaces the shell composes.</summary>
     [Parameter]
     public LierneShellOptions Options { get; set; } = new();

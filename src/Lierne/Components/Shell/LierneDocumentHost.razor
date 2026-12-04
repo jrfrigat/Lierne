@@ -13,10 +13,18 @@
     var descriptor = Descriptor(document.TypeId);
     if (views.Count > 0)
     {
-        if (descriptor?.ViewLayout is not null &&
+        if (descriptor is { OwnsViews: true } owner)
+        {
+            <FlareStack Height="100%" MinHeight="0" MinWidth="0" StretchItems="true">
+                <DynamicComponent Type="@owner.Component"
+                                  Parameters="@DocumentParameters(document)" />
+            </FlareStack>
+        }
+        else if (descriptor?.ViewLayout is not null &&
             LayoutFor(document.TypeId) is { Groups.Count: > 0 } layout)
         {
-            <LierneDocumentViewLayoutHost Document="document" Layout="layout" Node="layout.Root" />
+            <LierneDocumentViewLayoutHost Document="document" Layout="layout" Node="layout.Root"
+                                          TabsEnd="DocumentViewTabsEnd" />
         }
         else
         {
@@ -62,6 +70,10 @@
     /// <summary>Gets or sets the document snapshot to display in place of looking it up by id.</summary>
     [Parameter]
     public LierneDocumentInstance? Document { get; set; }
+
+    /// <summary>Gets or sets the host template for the trailing content of document view tab strips.</summary>
+    [Parameter]
+    public RenderFragment<LierneDocumentViewGroupContext>? DocumentViewTabsEnd { get; set; }
 
     private readonly Dictionary<DocumentTypeId, LierneDocumentViewLayout> _layouts = [];
     private LierneDocumentInstance? _renderedDocument;

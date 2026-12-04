@@ -17,7 +17,57 @@ public enum DocumentViewTabPlacement
     Top,
 
     /// <summary>The tab strip is below the views, for example for a results group.</summary>
-    Bottom
+    Bottom,
+
+    /// <summary>The tab strip is to the left of the views; the labels run vertically.</summary>
+    Left,
+
+    /// <summary>The tab strip is to the right of the views; the labels run vertically.</summary>
+    Right
+}
+
+/// <summary>Chooses the visual treatment of a document view tab strip.</summary>
+public enum DocumentViewTabVariant
+{
+    /// <summary>The active theme's default tab style.</summary>
+    Default,
+
+    /// <summary>A full-width underline indicator.</summary>
+    Underline,
+
+    /// <summary>A content-hugging underline indicator with rounded top corners.</summary>
+    Primary,
+
+    /// <summary>A quieter underline variant for a second level of tabs.</summary>
+    Secondary,
+
+    /// <summary>No persistent indicator; the active tab is colour and weight only.</summary>
+    Text,
+
+    /// <summary>A soft tonal pill behind the active tab.</summary>
+    Tonal,
+
+    /// <summary>A solid accent pill behind the active tab.</summary>
+    Filled,
+
+    /// <summary>Bordered card tabs that connect to the panel below.</summary>
+    Outlined
+}
+
+/// <summary>Chooses the rotation applied to document view tab labels.</summary>
+public enum DocumentViewTabRotation
+{
+    /// <summary>No rotation. The default.</summary>
+    None,
+
+    /// <summary>Rotate the label 90 degrees clockwise.</summary>
+    Rotate90,
+
+    /// <summary>Rotate the label 180 degrees.</summary>
+    Rotate180,
+
+    /// <summary>Rotate the label 270 degrees clockwise.</summary>
+    Rotate270
 }
 
 /// <summary>
@@ -36,6 +86,12 @@ public sealed record DocumentViewTabsLayout(IReadOnlyList<DocumentViewId>? Views
 {
     /// <summary>Gets where the group shows its tab strip. The default is <see cref="DocumentViewTabPlacement.Top"/>.</summary>
     public DocumentViewTabPlacement Placement { get; init; } = DocumentViewTabPlacement.Top;
+
+    /// <summary>Gets the visual treatment of the tab strip. The default is the active theme's style.</summary>
+    public DocumentViewTabVariant Variant { get; init; } = DocumentViewTabVariant.Default;
+
+    /// <summary>Gets the rotation applied to the tab labels. The default is no rotation.</summary>
+    public DocumentViewTabRotation Rotation { get; init; } = DocumentViewTabRotation.None;
 
     /// <summary>
     /// Gets whether the group paints its tab strip. Set to <see langword="false"/> for a group whose

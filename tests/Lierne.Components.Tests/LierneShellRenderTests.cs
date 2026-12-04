@@ -728,6 +728,55 @@ public sealed class LierneShellRenderTests
     }
 
     [Fact]
+    public async Task DocumentCanOwnItsContributedViews()
+    {
+        await using var provider = BuildProvider(new OwnsViewsPlugin());
+        var documents = provider.GetRequiredService<ILierneDocumentService>();
+        documents.Open(OwnsViewsPlugin.Type);
+
+        var html = await RenderAsync(provider);
+
+        Assert.Contains("test-document", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("summary-body", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AppliesDocumentViewTabPlacementAndVariant()
+    {
+        await using var provider = BuildProvider(new StyledViewPlugin());
+        var documents = provider.GetRequiredService<ILierneDocumentService>();
+        documents.Open(StyledViewPlugin.Type);
+
+        var html = await RenderAsync(provider);
+
+        Assert.Contains("flare-tabs--vertical", html, StringComparison.Ordinal);
+        Assert.Contains("flare-tabs--text", html, StringComparison.Ordinal);
+        Assert.Contains("flare-tabs--rotated", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task HostSuppliesTheDocumentViewTabTrailingContent()
+    {
+        await using var provider = BuildProvider(new StyledViewPlugin());
+        var documents = provider.GetRequiredService<ILierneDocumentService>();
+        documents.Open(StyledViewPlugin.Type);
+        RenderFragment<LierneDocumentViewGroupContext> tabsEnd = context => builder =>
+        {
+            builder.OpenElement(0, "span");
+            builder.AddAttribute(1, "class", "host-tabs-end");
+            builder.AddContent(2, context.AvailableViews.Count);
+            builder.CloseElement();
+        };
+
+        var html = await RenderWorkspaceAsync(provider, new Dictionary<string, object?>
+        {
+            [nameof(LierneWorkspace.DocumentViewTabsEnd)] = tabsEnd
+        });
+
+        Assert.Contains("host-tabs-end", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task RendersADocumentViewSplitWithFlareSplitPane()
     {
         await using var provider = BuildProvider(new SplitViewPlugin());
@@ -1080,6 +1129,80 @@ public sealed class LierneShellRenderTests
                 null,
                 typeof(DetailsViewComponent),
                 Order: 10));
+        }
+    }
+
+    private sealed class StyledViewPlugin : ILiernePlugin
+    {
+        public static readonly DocumentTypeId Type = new("app.styledViewDocument");
+        public static readonly DocumentViewId Summary = new("app.styledSummary");
+        public static readonly DocumentViewId Details = new("app.styledDetails");
+
+        public PluginId Id => new("app.styledViews");
+
+        public StringKey DisplayName => StringKey.Literal("Styled views");
+
+        public IReadOnlyList<PluginId> DependsOn => [];
+
+        public void Configure(ILiernePluginBuilder builder)
+        {
+            builder.AddDocument(new DocumentDescriptor(
+                Type,
+                StringKey.Literal("Styled document"),
+                null,
+                typeof(TestDocumentComponent))
+            {
+                ViewLayout = new DocumentViewTabsLayout([Summary])
+                {
+                    Placement = DocumentViewTabPlacement.Left,
+                    Variant = DocumentViewTabVariant.Text,
+                    Rotation = DocumentViewTabRotation.Rotate90,
+                    ShowAdditionalViewsMenu = true
+                }
+            });
+            builder.AddDocumentView(new DocumentViewDescriptor(
+                Type,
+                Summary,
+                StringKey.Literal("Summary"),
+                null,
+                typeof(SummaryViewComponent)));
+            builder.AddDocumentView(new DocumentViewDescriptor(
+                Type,
+                Details,
+                StringKey.Literal("Details"),
+                null,
+                typeof(DetailsViewComponent),
+                Order: 10));
+        }
+    }
+
+    private sealed class OwnsViewsPlugin : ILiernePlugin
+    {
+        public static readonly DocumentTypeId Type = new("app.ownsViewsDocument");
+        public static readonly DocumentViewId Summary = new("app.ownsSummary");
+
+        public PluginId Id => new("app.ownsViews");
+
+        public StringKey DisplayName => StringKey.Literal("Owns views");
+
+        public IReadOnlyList<PluginId> DependsOn => [];
+
+        public void Configure(ILiernePluginBuilder builder)
+        {
+            builder.AddDocument(new DocumentDescriptor(
+                Type,
+                StringKey.Literal("Owner document"),
+                null,
+                typeof(TestDocumentComponent))
+            {
+                OwnsViews = true
+            });
+            builder.AddDocumentView(new DocumentViewDescriptor(
+                Type,
+                Summary,
+                StringKey.Literal("Summary"),
+                null,
+                typeof(SummaryViewComponent)));
         }
     }
 

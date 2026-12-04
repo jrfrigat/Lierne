@@ -5,11 +5,15 @@ namespace Lierne;
 /// <param name="Views">The views of the group in display order.</param>
 /// <param name="Placement">Where the group shows its tab strip.</param>
 /// <param name="ShowTabs">Whether the group paints its tab strip at all.</param>
+/// <param name="Variant">The visual treatment of the tab strip.</param>
+/// <param name="Rotation">The rotation applied to the tab labels.</param>
 public sealed record LierneDocumentViewGroup(
     int Index,
     IReadOnlyList<DocumentViewDescriptor> Views,
     DocumentViewTabPlacement Placement = DocumentViewTabPlacement.Top,
-    bool ShowTabs = true)
+    bool ShowTabs = true,
+    DocumentViewTabVariant Variant = DocumentViewTabVariant.Default,
+    DocumentViewTabRotation Rotation = DocumentViewTabRotation.None)
 {
     /// <summary>Gets whether implicit views are offered through an add-view menu.</summary>
     public bool ShowAdditionalViewsMenu { get; init; }
@@ -138,7 +142,12 @@ public static class LierneDocumentViewLayoutResolver
             switch (node)
             {
                 case DocumentViewTabsLayout tabs:
-                    var builder = new GroupBuilder(nextGroupIndex++, tabs.Placement, tabs.ShowTabs)
+                    var builder = new GroupBuilder(
+                        nextGroupIndex++,
+                        tabs.Placement,
+                        tabs.ShowTabs,
+                        tabs.Variant,
+                        tabs.Rotation)
                     {
                         ShowAdditionalViewsMenu = tabs.ShowTabs && tabs.ShowAdditionalViewsMenu
                     };
@@ -181,7 +190,12 @@ public static class LierneDocumentViewLayoutResolver
 
         LierneDocumentViewLayoutNode EmptyGroup()
         {
-            var builder = new GroupBuilder(nextGroupIndex++, DocumentViewTabPlacement.Top, showTabs: true);
+            var builder = new GroupBuilder(
+                nextGroupIndex++,
+                DocumentViewTabPlacement.Top,
+                showTabs: true,
+                DocumentViewTabVariant.Default,
+                DocumentViewTabRotation.None);
             groups.Add(builder);
             lastGroup = builder;
             return new LierneDocumentViewLayoutTabs(builder.Index);
@@ -212,7 +226,9 @@ public static class LierneDocumentViewLayoutResolver
                 groups[index].Index,
                 groups[index].Views.ToArray(),
                 groups[index].Placement,
-                groups[index].ShowTabs)
+                groups[index].ShowTabs,
+                groups[index].Variant,
+                groups[index].Rotation)
             {
                 ShowAdditionalViewsMenu = groups[index].ShowAdditionalViewsMenu,
                 AdditionalViews = groups[index].AdditionalViews
@@ -249,13 +265,22 @@ public static class LierneDocumentViewLayoutResolver
         }
     }
 
-    private sealed class GroupBuilder(int index, DocumentViewTabPlacement placement, bool showTabs)
+    private sealed class GroupBuilder(
+        int index,
+        DocumentViewTabPlacement placement,
+        bool showTabs,
+        DocumentViewTabVariant variant,
+        DocumentViewTabRotation rotation)
     {
         public int Index { get; } = index;
 
         public DocumentViewTabPlacement Placement { get; } = placement;
 
         public bool ShowTabs { get; } = showTabs;
+
+        public DocumentViewTabVariant Variant { get; } = variant;
+
+        public DocumentViewTabRotation Rotation { get; } = rotation;
 
         public bool ShowAdditionalViewsMenu { get; init; }
 

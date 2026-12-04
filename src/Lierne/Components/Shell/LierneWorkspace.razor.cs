@@ -80,6 +80,10 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     [Parameter]
     public RenderFragment<LierneDocumentHeaderContext>? DocumentHeaderContent { get; set; }
 
+    /// <summary>Gets or sets the host template for the trailing content of document view tab strips.</summary>
+    [Parameter]
+    public RenderFragment<LierneDocumentViewGroupContext>? DocumentViewTabsEnd { get; set; }
+
     /// <summary>Gets or sets whether the start surface is offered when the center is empty.</summary>
     [Parameter]
     public bool ShowStartPage { get; set; } = true;
@@ -666,6 +670,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
                 builder.OpenComponent<LierneDocumentHost>(0);
                 builder.AddAttribute(1, nameof(LierneDocumentHost.DocumentId), current.Id);
                 builder.AddAttribute(2, nameof(LierneDocumentHost.Document), current);
+                builder.AddAttribute(3, nameof(LierneDocumentHost.DocumentViewTabsEnd), DocumentViewTabsEnd);
                 builder.CloseComponent();
                 break;
             case LierneDockEntryKind.Panel when entry.Panel is { } placement:

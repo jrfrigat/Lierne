@@ -4,6 +4,7 @@
 
 @if (Node is LierneDocumentViewLayoutTabs tabs && Group(tabs.GroupIndex) is { } group)
 {
+    <div class="lierne-document-view-layout">
     <FlareStack Height="100%" MinHeight="0" MinWidth="0" StretchItems="true">
         @if (group.Views.Count > 0 && group.ShowTabs)
         {
@@ -11,36 +12,45 @@
             <FlareTabs FillHeight="true"
                        Lazy="@(!group.ShowAdditionalViewsMenu)"
                        Placement="@ToTabsPlacement(group.Placement)"
+                       Variant="@ToTabsVariant(group.Variant)"
+                       LabelRotation="@ToRotation(group.Rotation)"
                        TabOrder="@(group.ShowAdditionalViewsMenu ? group.Views.Select(view => view.Id.Value).ToArray() : null)"
                        ActiveIndex="@SelectedIndex(group, visibleViews)"
                        ActiveIndexChanged="@ViewChanged(group, visibleViews)">
-                <HeaderEnd>
-                    @if (group.AdditionalViews.Count > 0)
+                <BarTrailing>
+                    @if (group.ShowAdditionalViewsMenu)
                     {
-                        var label = Localizer.Get(AddViewLabel);
                         var available = AvailableViews(group);
-                        <FlareMenu Anchor="@(group.Placement == DocumentViewTabPlacement.Bottom ? MenuAnchor.TopStart : MenuAnchor.BottomStart)"
-                                   AriaLabel="@label">
-                            <Activator>
-                                <FlareIconButton Size="FlareSize.Xs"
-                                                 Variant="ButtonVariant.Text"
-                                                 Icon="FlareIcons.Add"
-                                                 AriaLabel="@label"
-                                                 Tooltip="@label"
-                                                 Disabled="@(available.Count == 0)"
-                                                 @attributes="context.Attributes" />
-                            </Activator>
-                            <ChildContent>
-                                @foreach (var view in available)
-                                {
-                                    <FlareMenuItem @key="view.Id"
-                                                   Icon="@Icons.Resolve(view.IconKey)"
-                                                   OnClick="() => SelectView(group, view.Id)">@Localizer.Get(view.Title)</FlareMenuItem>
-                                }
-                            </ChildContent>
-                        </FlareMenu>
+                        if (TabsEnd is { } hostTabsEnd)
+                        {
+                            @hostTabsEnd(new LierneDocumentViewGroupContext(Document, group, available, Documents))
+                        }
+                        else
+                        {
+                            var label = Localizer.Get(AddViewLabel);
+                            <FlareMenu Anchor="@(group.Placement == DocumentViewTabPlacement.Bottom ? MenuAnchor.TopStart : MenuAnchor.BottomStart)"
+                                       AriaLabel="@label">
+                                <Activator>
+                                    <FlareIconButton Size="FlareSize.Xs"
+                                                     Variant="ButtonVariant.Text"
+                                                     Icon="FlareIcons.Add"
+                                                     AriaLabel="@label"
+                                                     Tooltip="@label"
+                                                     Disabled="@(available.Count == 0)"
+                                                     @attributes="context.Attributes" />
+                                </Activator>
+                                <ChildContent>
+                                    @foreach (var view in available)
+                                    {
+                                        <FlareMenuItem @key="view.Id"
+                                                       Icon="@Icons.Resolve(view.IconKey)"
+                                                       OnClick="() => SelectView(group, view.Id)">@Localizer.Get(view.Title)</FlareMenuItem>
+                                    }
+                                </ChildContent>
+                            </FlareMenu>
+                        }
                     }
-                </HeaderEnd>
+                </BarTrailing>
                 <ChildContent>
                     @foreach (var view in visibleViews)
                     {
@@ -71,9 +81,11 @@
                               Parameters="@ViewParameters(view)" />
         }
     </FlareStack>
+    </div>
 }
 else if (Node is LierneDocumentViewLayoutSplit split && Split(split.SplitIndex) is { } info)
 {
+    <div class="lierne-document-view-layout">
     <FlareStack Height="100%" MinHeight="0" MinWidth="0" StretchItems="true">
         <FlareSplitPane Orientation="@ToSplitPaneOrientation(info.Axis)"
                         Fraction="@SplitFraction(info)"
@@ -88,4 +100,5 @@ else if (Node is LierneDocumentViewLayoutSplit split && Split(split.SplitIndex) 
             </SecondPaneContent>
         </FlareSplitPane>
     </FlareStack>
+    </div>
 }

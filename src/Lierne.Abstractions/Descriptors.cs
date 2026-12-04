@@ -71,6 +71,15 @@ public sealed record DocumentDescriptor(
     /// the default single tab strip over every view.
     /// </summary>
     public DocumentViewLayout? ViewLayout { get; init; }
+
+    /// <summary>
+    /// Gets or sets whether the document component renders the contributed views itself instead of
+    /// the host arranging them. When <see langword="true"/> and the type has views, the host renders
+    /// <see cref="Component"/> with the normal document context; the component then owns the layout,
+    /// typically through <c>LierneDocumentViewLayoutResolver</c> and <c>LierneDocumentViewLayoutHost</c>.
+    /// The default is <see langword="false"/>.
+    /// </summary>
+    public bool OwnsViews { get; init; }
 }
 
 /// <summary>
