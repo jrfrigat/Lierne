@@ -262,8 +262,9 @@ views одного типа по `Order`, затем по `DocumentViewId.Value`
 документа. Дерево состоит из двух узлов:
 
 - `DocumentViewTabsLayout` - группа вкладок с явным списком `DocumentViewId` и `Placement`
-  (`Top` или `Bottom`). При `null` или пустом списке группа собирает все views, на которые не
-  ссылается дерево, в порядке каталога.
+  (`Top`, `Bottom`, `Left` или `Right`). `Variant` задаёт вид вкладок, `Rotation` поворачивает
+  подписи. При `null` или пустом списке группа собирает все views, на которые не ссылается дерево,
+  в порядке каталога.
 - `DocumentViewSplitLayout` - две ветви, ось `Horizontal`/`Vertical` и доля первой ветви
   (`FirstFraction`, эффективно 0.05..0.95). Ось объявлена в Lierne и не зависит от Flare.
 
@@ -271,9 +272,18 @@ View, который не упомянут в дереве явно, добав�
 поздний плагин (профайлер, visual query builder) остаётся видимым без правки описателя.
 `LierneDocumentViewLayoutResolver` разрешает дерево в пронумерованные группы и split'ы.
 `LierneDocumentHost` рисует группу через `FlareTabs` с `FillHeight`, а split - через
-`FlareSplitPane` с контролируемой долей; панели split'а занимают всю высоту документа. Без `ViewLayout` хост показывает
-одну полосу вкладок, как раньше, и передаёт компоненту `LierneDocumentViewContext`; приложение
-может заменить host целиком через `LierneShell.WorkspaceContent`.
+`FlareSplitPane` с контролируемой долей; панели split'а занимают всю высоту документа. Меню
+добавления представлений рисуется в `FlareTabs.BarTrailing`, сразу после вкладок; шаблон
+`DocumentViewTabsEnd` у `LierneShell`/`LierneWorkspace` заменяет его содержимым приложения и
+получает `LierneDocumentViewGroupContext`. Без `ViewLayout` хост показывает одну полосу вкладок,
+как раньше, и передаёт компоненту `LierneDocumentViewContext`; приложение может заменить host
+целиком через `LierneShell.WorkspaceContent`.
+
+Если документ сам владеет раскладкой, `DocumentDescriptor.OwnsViews` заставляет host отрисовать
+компонент документа с обычным контекстом вместо раскладки views. `ViewLayoutFactory` возвращает
+актуальную раскладку из scope сервиса документов, и `LierneDocumentService.GetViewLayout`
+разрешает и кэширует её; проверки групп, split'ов и дополнительных представлений идут по этой
+активной раскладке.
 
 `DocumentDescriptor.ReusePolicy` и `DocumentKey` позволяют переиспользовать открытый документ по
 стабильному ключу. `LierneDocumentInstance` хранит `Dirty`, `Version`, выбранный view, preview и
@@ -282,11 +292,13 @@ dirty только для записанной версии. Состояние 
 `LierneDocumentViewStateCodec`.
 
 Раскладка хранит состояние экземпляра: `GroupSelectedViews` - выбранный view каждой группы по
-индексу в порядке дерева, `SplitFractions` - доля первой ветви каждого split'а.
+индексу в порядке дерева, `SplitFractions` - доля первой ветви каждого split'а,
+`OpenedAdditionalViews` - дополнительные представления, открытые через меню добавления.
 `SetGroupSelectedView` меняет выбранный view группы и обновляет `SelectedView` документа, поэтому
 команды и сохранение видят активный view; `SetSplitFraction` ограничивает долю диапазоном
-0.05..0.95. Дескриптор `DefaultView` выбирается в той группе, где он показан. Оба словаря входят
-в workspace snapshot; снимки без этих полей читаются как прежде.
+0.05..0.95. Дескриптор `DefaultView` выбирается в той группе, где он показан. Эти поля входят
+в workspace snapshot и восстанавливаются по актуальной раскладке; снимки без них читаются как
+прежде.
 
 #### Команды
 
@@ -500,7 +512,7 @@ Design 3). `AddLierneComponents()` регистрирует резолвер, с
 от Flare.
 
 Generic docking входит в сборку `Flare.Components.IDE` с версии 0.61.0, где появился
-`FlareDockWorkspace`. `Directory.Packages.props` фиксирует версию 0.65.1. Локальная сборка
+`FlareDockWorkspace`. `Directory.Packages.props` фиксирует версию 0.66.0. Локальная сборка
 против sibling checkout Flare включается через `UseLocalFlare`.
 
 ### 4.6 Сохранение состояния

@@ -70,6 +70,8 @@ public sealed class WelcomePlugin : ILiernePlugin
 
 Each page of declarative settings participates in settings transfer automatically. Register a transfer section for preferences stored outside the Lierne settings store. For asynchronous storage, set the descriptor's ExportAsync and ImportAsync callbacks. The import page previews sections before applying the user's selection.
 
+Register an `ILierneSettingsErrorHandler` in the application's scoped services to send errors from the built-in settings surfaces to its diagnostics. `TryHandle` receives a `LierneSettingsError` with the source, code, localized message and details, and returns `true` when the error was presented so Lierne suppresses its inline message.
+
 A tool window derives from `LierneToolWindowComponent` and can live on the left, right or bottom.
 A document derives from `LierneDocumentComponent` and can move between the center and side
 regions. Both expose the scoped services through their respective `Context`.
@@ -97,14 +99,21 @@ builder.AddDocument(new DocumentDescriptor(
 ```
 
 - `DocumentViewTabsLayout` lists its views explicitly. A null or empty list collects every view that
-  no other part of the tree references, in catalog order. `Placement` is `Top` (the default) or
-  `Bottom`, so a results group can keep its tab strip at the bottom of the document.
+  no other part of the tree references, in catalog order. `Placement` is `Top` (the default),
+  `Bottom`, `Left` or `Right`; a left or right strip runs vertically beside the views. `Variant`
+  selects the tab treatment and `Rotation` turns the labels.
 - `DocumentViewSplitLayout` places two layouts left and right (`Horizontal`) or above and below
   (`Vertical`). `FirstFraction` sets the initial share of the first branch; the host clamps it to
   0.05..0.95.
 - A view the tree does not reference is appended as a tab to the last tab group in tree order, so a
   later plugin view (a profiler or a visual query builder) stays visible without changing the
   descriptor.
+
+Set `DocumentViewTabsEnd` on `LierneShell` or `LierneWorkspace` to supply the trailing content of a
+tab strip, such as an add-view button that belongs to the application. The template receives a
+`LierneDocumentViewGroupContext` with the group, the views still available through the add-view
+affordance and an `Open` callback. Without a template Lierne renders its own add-view menu, next to
+the tabs when `ShowAdditionalViewsMenu` is enabled.
 
 The host gives every group and split pane the full document height (`FlareTabs` with `FillHeight`
 and flex wrappers), so a view can size itself to 100% height. It remembers the selected view of each
@@ -114,6 +123,13 @@ group and the share of each split per document instance.
 updates the document's `SelectedView`, so commands and persistence see the active view. Group and
 split indices follow the resolved tree order and are stored in the workspace snapshot. A descriptor
 `DefaultView` is selected in the group that contains it.
+
+A document type can take over the arrangement itself. Set `DocumentDescriptor.OwnsViews` to render
+the document component with the normal document context instead of the host arranging the views;
+`ViewLayoutFactory` then supplies the current layout from the document service scope, so the
+component can choose between layouts at runtime. Lierne validates group and split interactions
+against that active layout and keeps split shares, group selections and opened additional views with
+the document.
 
 The catalog rejects a layout that references an unknown view, repeats a view, or declares a split
 without a branch, with an unknown axis, or with a first-branch share outside 0.05..0.95. The

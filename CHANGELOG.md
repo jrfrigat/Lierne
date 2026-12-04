@@ -2,6 +2,23 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.5.0
+
+### Added
+
+- Route errors from the built-in settings surfaces to the application's diagnostics. Register `ILierneSettingsErrorHandler` to receive a `LierneSettingsError` with the source, stable code, localized message and details from the settings document, the Commands page and the Import/Export panel; return `true` when the error was presented, and Lierne suppresses its inline message. Without a handler the inline presentation stays.
+- Place a document view tab strip on the left or right as well as the top or bottom, and choose the tab treatment and label rotation for each group with `DocumentViewTabsLayout.Variant` and `Rotation`.
+- Supply the trailing content of a document view tab strip from the host with `LierneShell.DocumentViewTabsEnd` or `LierneWorkspace.DocumentViewTabsEnd`. The template receives a `LierneDocumentViewGroupContext` with the group, the available views and an `Open` callback. Without a template Lierne keeps its add-view menu.
+- Let a document type own its contributed views with `DocumentDescriptor.OwnsViews`. Lierne renders the document component instead of arranging the views, and `ViewLayoutFactory` supplies the active layout from the current document service scope. Split shares, group selections and additional views stay part of the document state.
+
+### Changed
+
+- Lierne now requires Flare 0.66.0 or later. Update any Flare packages pinned to earlier versions in the host. In Fluent UI 2 and Visual Studio an ordinary `FlareButton` now follows the theme's neutral style (`Variant="Filled"` keeps the filled look), and ordinary IDE commands use neutral theme colours; set an explicit `Variant`, `Color` or `IconColor` where the previous appearance is required.
+
+### Fixed
+
+- A bottom document view tab strip no longer leaves an extra white band above the tabs, and its add-view button follows the last visible tab instead of staying at the far edge.
+
 ## 0.4.0
 
 ### Added
