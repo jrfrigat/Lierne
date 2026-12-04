@@ -7,6 +7,9 @@ public sealed class LierneDocumentService : ILierneDocumentService
 {
     private readonly Dictionary<DocumentTypeId, DocumentDescriptor> _types;
     private readonly LiernePluginCatalog _catalog;
+    private readonly IServiceProvider? _services;
+    private readonly Dictionary<DocumentTypeId, (DocumentViewLayout Source, LierneDocumentViewLayout Resolved)>
+        _dynamicLayouts = [];
     private readonly Dictionary<DocumentTypeId, LierneDocumentViewLayout> _layoutsByType;
     private readonly List<LierneDocumentInstance> _documents = [];
     private readonly Dictionary<string, int> _indices = new(StringComparer.Ordinal);
@@ -16,9 +19,18 @@ public sealed class LierneDocumentService : ILierneDocumentService
     /// <summary>Creates the document service.</summary>
     /// <param name="catalog">The composed plugin catalog.</param>
     public LierneDocumentService(LiernePluginCatalog catalog)
+        : this(catalog, null)
+    {
+    }
+
+    /// <summary>Creates the document service with the scope used by runtime layout providers.</summary>
+    /// <param name="catalog">The composed plugin catalog.</param>
+    /// <param name="services">The current services, or null when only static layouts are used.</param>
+    public LierneDocumentService(LiernePluginCatalog catalog, IServiceProvider? services)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         _catalog = catalog;
+        _services = services;
         Documents = _documents.AsReadOnly();
         _types = catalog.Documents.ToDictionary(descriptor => descriptor.Id);
         _layoutsByType = _types.Values.ToDictionary(
@@ -119,7 +131,7 @@ public sealed class LierneDocumentService : ILierneDocumentService
             }
         }
 
-        var layout = LayoutFor(typeId);
+        var layout = GetViewLayout(typeId);
         var selected = view ?? descriptor.DefaultView ?? ViewsFor(typeId).FirstOrDefault(view =>
             layout.GroupFor(view.Id)?.AdditionalViews.Contains(view.Id) != true)?.Id;
 
@@ -359,7 +371,7 @@ public sealed class LierneDocumentService : ILierneDocumentService
                 $"The view '{view}' is not registered for document type '{document.TypeId}'.");
         }
 
-        var layout = LayoutFor(document.TypeId);
+        var layout = GetViewLayout(document.TypeId);
         if (groupIndex < 0 || groupIndex >= layout.Groups.Count)
         {
             return LierneResult.Fail(
@@ -405,7 +417,7 @@ public sealed class LierneDocumentService : ILierneDocumentService
         }
 
         var document = _documents[index];
-        var layout = LayoutFor(document.TypeId);
+        var layout = GetViewLayout(document.TypeId);
         if (splitIndex < 0 || splitIndex >= layout.Splits.Count)
         {
             return LierneResult.Fail(
@@ -576,10 +588,30 @@ public sealed class LierneDocumentService : ILierneDocumentService
         return false;
     }
 
-    private LierneDocumentViewLayout LayoutFor(DocumentTypeId typeId) =>
-        _layoutsByType.TryGetValue(typeId, out var layout)
+    /// <summary>Gets the layout used to validate interactions for the document type.</summary>
+    /// <param name="typeId">The requested document type.</param>
+    /// <returns>The resolved layout in the current scope.</returns>
+    public LierneDocumentViewLayout GetViewLayout(DocumentTypeId typeId)
+    {
+        if (_services is not null &&
+            _types.TryGetValue(typeId, out var descriptor) &&
+            descriptor is { OwnsViews: true, ViewLayoutFactory: { } factory } &&
+            factory(_services) is { } source)
+        {
+            if (_dynamicLayouts.TryGetValue(typeId, out var cached) && ReferenceEquals(cached.Source, source))
+            {
+                return cached.Resolved;
+            }
+
+            var resolved = LierneDocumentViewLayoutResolver.Resolve(source, ViewsFor(typeId));
+            _dynamicLayouts[typeId] = (source, resolved);
+            return resolved;
+        }
+
+        return _layoutsByType.TryGetValue(typeId, out var layout)
             ? layout
             : LierneDocumentViewLayoutResolver.Resolve(null, ViewsFor(typeId));
+    }
 
     private LierneDocumentInstance WithSelectedView(
         LierneDocumentInstance document,
@@ -588,7 +620,7 @@ public sealed class LierneDocumentService : ILierneDocumentService
     {
         var selections = document.GroupSelectedViews;
         var opened = document.OpenedAdditionalViews;
-        if (view is { } selected && (group ?? LayoutFor(document.TypeId).GroupFor(selected)) is { } target)
+        if (view is { } selected && (group ?? GetViewLayout(document.TypeId).GroupFor(selected)) is { } target)
         {
             if (selections is null || !selections.TryGetValue(target.Index, out var previous) || previous != selected)
             {
@@ -668,7 +700,7 @@ public sealed class LierneDocumentService : ILierneDocumentService
 
     private LierneDocumentInstance RestoreOpenedAdditionalViews(LierneDocumentInstance document)
     {
-        var layout = LayoutFor(document.TypeId);
+        var layout = GetViewLayout(document.TypeId);
         var opened = document.OpenedAdditionalViews;
         if (document.SelectedView is { } active && layout.GroupFor(active) is { } activeGroup)
         {

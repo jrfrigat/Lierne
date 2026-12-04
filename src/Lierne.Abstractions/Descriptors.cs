@@ -73,6 +73,12 @@ public sealed record DocumentDescriptor(
     public DocumentViewLayout? ViewLayout { get; init; }
 
     /// <summary>
+    /// Gets or sets the provider for the active layout of a document that owns its views.
+    /// The provider receives the current document service scope. Returning null uses <see cref="ViewLayout"/>.
+    /// </summary>
+    public Func<IServiceProvider, DocumentViewLayout?>? ViewLayoutFactory { get; init; }
+
+    /// <summary>
     /// Gets or sets whether the document component renders the contributed views itself instead of
     /// the host arranging them. When <see langword="true"/> and the type has views, the host renders
     /// <see cref="Component"/> with the normal document context; the component then owns the layout,
