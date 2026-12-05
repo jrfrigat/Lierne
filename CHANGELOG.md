@@ -2,6 +2,12 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.5.1
+
+### Changed
+
+- Lierne now requires Flare 0.66.1 or later. Update any Flare packages pinned to earlier versions in the host. The update fixes dialogs that opened clipped inside `FlareLazy` or another ancestor with CSS containment: dialogs, message boxes, confirmations and the shortcuts help now open in the browser's top layer, and the shortcuts help keeps the keyboard — Tab stays inside it and Escape closes only the help when a dialog is open underneath.
+
 ## 0.5.0
 
 ### Added
