@@ -69,6 +69,10 @@ public sealed record CommandPlacementDescriptor(
 /// <param name="Checked">Whether the command is checked.</param>
 /// <param name="ShortcutText">The effective shortcut text, when any.</param>
 /// <param name="Properties">Additional surface-specific values.</param>
+/// <param name="TitleText">A pre-localized title for commands whose string is not in a Lierne catalog.
+/// The surface prefers it over the localized <paramref name="Title"/>.</param>
+/// <param name="DescriptionText">A pre-localized description for commands whose string is not in a Lierne
+/// catalog. The surface prefers it over the localized <paramref name="Description"/>.</param>
 public sealed record CommandPresentation(
     CommandId Command,
     StringKey Title,
@@ -78,7 +82,9 @@ public sealed record CommandPresentation(
     bool Visible = true,
     bool Checked = false,
     string? ShortcutText = null,
-    IReadOnlyDictionary<string, object?>? Properties = null);
+    IReadOnlyDictionary<string, object?>? Properties = null,
+    string? TitleText = null,
+    string? DescriptionText = null);
 
 /// <summary>Computes the live presentation and availability of a command.</summary>
 public interface ICommandUpdateHandler

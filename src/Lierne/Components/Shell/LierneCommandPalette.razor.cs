@@ -2,6 +2,7 @@ using Flare.Components;
 using Flare.Icons;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.JSInterop;
 
 namespace Lierne;
 
@@ -13,6 +14,8 @@ public partial class LierneCommandPalette : IDisposable
     private string _query = string.Empty;
     private int _selected;
     private bool _open;
+    private bool _focusSearch;
+    private FlareTextField? _searchField;
     private bool _disposed;
 
     [Inject] private LiernePaletteService Palette { get; set; } = default!;
@@ -42,7 +45,32 @@ public partial class LierneCommandPalette : IDisposable
         _open = Palette.IsOpen;
         if (_open)
         {
+            _focusSearch = true;
             RefreshResults();
+        }
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusSearch)
+        {
+            return;
+        }
+
+        _focusSearch = false;
+        if (!_open || _searchField is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _searchField.FocusAsync();
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            // Focus is best-effort: static rendering and a disconnected circuit have no DOM to focus.
         }
     }
 
@@ -62,6 +90,7 @@ public partial class LierneCommandPalette : IDisposable
         }
 
         _open = Palette.IsOpen;
+        _focusSearch = _open;
         if (_open)
         {
             _query = string.Empty;
@@ -135,10 +164,10 @@ public partial class LierneCommandPalette : IDisposable
     private CommandPresentation Presentation(CommandDescriptor descriptor) =>
         Presentations.GetPresentation(descriptor.Id);
 
-    private StringKey TitleOf(CommandDescriptor descriptor, CommandPresentation presentation) =>
+    private string TitleTextOf(CommandDescriptor descriptor, CommandPresentation presentation) =>
         _placements.TryGetValue(descriptor.Id, out var placement) && placement.TitleOverride is { } title
-            ? title
-            : presentation.Title;
+            ? Localizer.Get(title)
+            : presentation.TitleText ?? Localizer.Get(presentation.Title);
 
     private IReadOnlyDictionary<string, object> InputAttributes => new Dictionary<string, object>
     {
@@ -156,5 +185,6 @@ public partial class LierneCommandPalette : IDisposable
     }
 
     private string? DescriptionOf(CommandPresentation presentation) =>
-        presentation.Description is { } description ? Localizer.Get(description) : null;
+        presentation.DescriptionText ??
+        (presentation.Description is { } description ? Localizer.Get(description) : null);
 }
