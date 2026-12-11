@@ -2,6 +2,17 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.5.2
+
+### Changed
+
+- Lierne now requires Flare 0.67.0 or later. Update any Flare packages pinned to earlier versions in the host. The update caps the height of the dropdowns in `FlareSelect`, `FlareMultiSelect`, `FlareCombobox` and `FlareTagField`, of the menus on the menu-bearing controls, and of the DataGrid menus and pickers, and lets the select-family fields and `FlarePopup` be resized by the user; it adds `FlareMenuButton`, icon-button width and selected states, the shared required indicator and dialog icon and fill-height options; it grows the token surface of the component families and moves the IDE chrome's literals onto `--flare-ide-*` tokens; and it fixes menu height forwarding, the snackbar visibility limit, select clearing and app-bar layout. A theme built with `new DesignTokens` must now set the `MenuButton` and `Divider` groups, `DataGridTokens.ColumnPickerMaxHeight` is required, `FlareAppBar` rests flat by default (`Elevation="4"` restores the old shadow), and `flare-split-btn--open` is now `flare-menu-button--open`.
+- Updated Microsoft.SourceLink.GitHub to 11.0.101, Microsoft.Extensions.DependencyInjection to 11.0.1, Microsoft.Testing.Extensions.TrxReport to 2.5.3 and xunit.v3 to 4.0.4. The restored package graph has no known vulnerable packages.
+
+### Fixed
+
+- The command palette moves focus into its search field when it opens, so Escape closes it and the arrow and Enter keys reach the list; it filters while the user types instead of waiting for the field to lose focus, and a click outside the panel closes it. Hosts can supply a pre-localized `CommandPresentation.TitleText` or `DescriptionText`, which the palette prefers over the catalog string.
+
 ## 0.5.1
 
 ### Changed

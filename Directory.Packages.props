@@ -5,16 +5,16 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <GlobalPackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.402" />
+    <GlobalPackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageVersion Include="Flare.Blazor" Version="0.66.1" />
-    <PackageVersion Include="Flare.Components.IDE" Version="0.66.1" />
-    <PackageVersion Include="Flare.Theme.FluentUI2" Version="0.66.1" />
-    <PackageVersion Include="Flare.Theme.VisualStudio" Version="0.66.1" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.1" />
-    <PackageVersion Include="xunit.v3" Version="4.0.2" />
+    <PackageVersion Include="Flare.Blazor" Version="0.67.0" />
+    <PackageVersion Include="Flare.Components.IDE" Version="0.67.0" />
+    <PackageVersion Include="Flare.Theme.FluentUI2" Version="0.67.0" />
+    <PackageVersion Include="Flare.Theme.VisualStudio" Version="0.67.0" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.3" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 </Project>
