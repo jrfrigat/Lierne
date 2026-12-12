@@ -35,7 +35,7 @@
                                    Value="@_selection.Contains(section.Section)"
                                    ValueChanged="value => SetSelected(section.Section, value)" />
                 }
-                <FlareStack Row="true" Gap="FlareSpacing.XSmall">
+                <FlareStack Row Gap="FlareSpacing.XSmall">
                     <FlareButton Variant="ButtonVariant.Outlined" Size="FlareSize.Sm"
                                  Disabled="@(_busy || _selection.Count == 0)"
                                  AriaLabel="@Text("transferApply")"

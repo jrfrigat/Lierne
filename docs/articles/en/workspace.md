@@ -9,7 +9,7 @@ item, or a component for a supported slot.
 
 The workspace maps documents and tool windows to `FlareDockWorkspace`. Users can move tabs, split
 groups, reorder and resize them; Lierne accepts the change and updates the document and panel
-services. Lierne requires Flare 0.67.0 or later.
+services. Lierne requires Flare 0.68.0 or later.
 
 ## Compose the shell
 
@@ -83,8 +83,8 @@ compact tab strip with the visible bottom tools.
         new LiernePanelTabsOptions(TabsPlacement.Bottom));
 }
 
-<LierneShell EnableSidePanels="true"
-             EnableBottomPanel="true"
+<LierneShell EnableSidePanels
+             EnableBottomPanel
              DockOptions="@dockOptions" />
 ```
 

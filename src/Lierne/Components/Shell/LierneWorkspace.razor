@@ -12,7 +12,7 @@
 else
 {
     <FlareStack id="@_workspaceId" Height="100%" FlexGrow="1" MinHeight="0">
-        <FlareStack StretchItems="true" FlexGrow="1" MinWidth="0" MinHeight="0">
+        <FlareStack StretchItems FlexGrow="1" MinWidth="0" MinHeight="0">
             <FlareDockWorkspace Layout="_layout"
                                 Items="_items"
                                 OnChangeRequested="ApplyChangeAsync"
@@ -83,8 +83,8 @@ else
             var pinLabel = HostLabel(context.Pinned ? "unpinPanel" : "pinPanel");
             var collapseLabel = HostLabel("collapsePanel");
         }
-        <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.XXSmall"
-                    Padding="FlareSpacing.XXSmall" StretchFirst="true">
+        <FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.XXSmall"
+                    Padding="FlareSpacing.XXSmall" StretchFirst>
             <FlareText Element="span">@context.Title</FlareText>
             <FlareIconButton Size="FlareSize.Xs"
                              Variant="ButtonVariant.Text"
@@ -107,7 +107,7 @@ else
             var expandLabel = $"{HostLabel("expandPanel")} {context.Title}";
             var activeKey = context.Items.FirstOrDefault(item => item.Active)?.Key;
         }
-        <FlareTabs BarOnly="true"
+        <FlareTabs BarOnly
                    Placement="@context.Placement"
                    Variant="@context.Variant"
                    LabelRotation="@context.Rotation"

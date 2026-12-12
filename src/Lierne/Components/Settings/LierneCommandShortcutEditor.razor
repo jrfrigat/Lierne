@@ -32,7 +32,7 @@ else
 
     private bool AtDefault => string.Equals(Command.Shortcut, Command.DefaultShortcut, StringComparison.OrdinalIgnoreCase);
 
-    private RenderFragment Capture => @<FlareShortcutEditor Compact="true" AriaLabel="@Command.Title"
+    private RenderFragment Capture => @<FlareShortcutEditor Compact AriaLabel="@Command.Title"
         Value="@Command.Shortcut" DefaultValue="@Command.DefaultShortcut"
         AssignedShortcuts="@AssignedShortcuts" ValueChanged="@ValueChanged" />;
 

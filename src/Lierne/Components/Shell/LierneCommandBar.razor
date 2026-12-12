@@ -5,7 +5,7 @@
 
 @if (MenuBar is not null || (ShowMenuBar && MenuGroups.Count > 0) || ShowPaletteButton)
 {
-    <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.XSmall" StretchFirst="true">
+    <FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.XSmall" StretchFirst>
         @if (MenuBar is not null)
         {
             @MenuBar
@@ -69,7 +69,7 @@
     }
     @if (ToolbarGroups.Count > 0)
     {
-        <FlareToolbar Groups="ToolbarGroups" Dense="true" />
+        <FlareToolbar Groups="ToolbarGroups" Dense />
     }
 }
 
@@ -85,7 +85,7 @@
                         <LierneCommandButton @key="item.Command.Value"
                                              Command="item.Command"
                                              Placement="item"
-                                             Large="true"
+                                             Large
                                              ExecuteCommand="ExecuteCommandAsync" />
                     }
                 </FlareRibbonGroup>

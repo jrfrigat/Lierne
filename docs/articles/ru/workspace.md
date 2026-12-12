@@ -9,7 +9,7 @@
 
 Рабочая область сопоставляет документы и окна инструментов с `FlareDockWorkspace`. Пользователь
 может переносить вкладки, делить группы, менять порядок и размеры; Lierne принимает изменение
-и обновляет сервисы документов и панелей. Lierne требует Flare 0.67.0 или выше.
+и обновляет сервисы документов и панелей. Lierne требует Flare 0.68.0 или выше.
 
 ## Соберите оболочку
 
@@ -84,8 +84,8 @@ Lierne использует один и тот же шаблон в заголо
         new LiernePanelTabsOptions(TabsPlacement.Bottom));
 }
 
-<LierneShell EnableSidePanels="true"
-             EnableBottomPanel="true"
+<LierneShell EnableSidePanels
+             EnableBottomPanel
              DockOptions="@dockOptions" />
 ```
 

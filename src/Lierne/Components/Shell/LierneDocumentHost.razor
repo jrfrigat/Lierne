@@ -15,7 +15,7 @@
     {
         if (descriptor is { OwnsViews: true } owner)
         {
-            <FlareStack Height="100%" MinHeight="0" MinWidth="0" StretchItems="true">
+            <FlareStack Height="100%" MinHeight="0" MinWidth="0" StretchItems>
                 <DynamicComponent Type="@owner.Component"
                                   Parameters="@DocumentParameters(document)" />
             </FlareStack>
@@ -28,8 +28,8 @@
         }
         else
         {
-            <FlareStack Height="100%" MinHeight="0" MinWidth="0" StretchItems="true">
-                <FlareTabs FillHeight="true" ActiveIndex="@SelectedIndex(document, views)" ActiveIndexChanged="SelectView" Lazy="true">
+            <FlareStack Height="100%" MinHeight="0" MinWidth="0" StretchItems>
+                <FlareTabs FillHeight ActiveIndex="@SelectedIndex(document, views)" ActiveIndexChanged="SelectView" Lazy>
                     @foreach (var view in views)
                     {
                         var title = Localizer.Get(view.Title);
@@ -55,7 +55,7 @@
     }
     else if (descriptor is { } plain)
     {
-        <FlareStack Height="100%" MinHeight="0" MinWidth="0" StretchItems="true">
+        <FlareStack Height="100%" MinHeight="0" MinWidth="0" StretchItems>
             <DynamicComponent Type="@plain.Component"
                               Parameters="@DocumentParameters(document)" />
         </FlareStack>

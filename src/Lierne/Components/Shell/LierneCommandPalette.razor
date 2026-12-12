@@ -9,7 +9,7 @@
                 @onkeydown="HandleKeyDownAsync">
         <FlareStack Width="100%" MaxWidth="42rem" MinWidth="0">
             @* A click inside the panel stays there: only a click on the backdrop around it closes the palette. *@
-            <div @onclick:stopPropagation="true">
+            <div @onclick:stopPropagation>
                 <FlarePaper Elevation="4" Padding="FlareSpacing.Small">
                     <FlareStack Gap="FlareSpacing.Small" MinHeight="0">
                         <FlareTextField @ref="_searchField"
@@ -17,13 +17,13 @@
                                         ValueChanged="OnQueryChanged"
                                         Placeholder="@Placeholder"
                                         Size="FlareSize.Sm"
-                                        Immediate="true"
+                                        Immediate
                                         InputAttributes="InputAttributes" />
                         <FlareStack MaxHeight="70vh" Overflow="auto" MinHeight="0">
-                            <FlareList TItem="object" Dense="true" aria-label="@Title">
+                            <FlareList TItem="object" Dense aria-label="@Title">
                                 @if (_results.Count == 0)
                                 {
-                                    <FlareListItem Primary="@EmptyText" Disabled="true" />
+                                    <FlareListItem Primary="@EmptyText" Disabled />
                                 }
                                 else
                                 {

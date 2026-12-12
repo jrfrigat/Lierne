@@ -5,11 +5,11 @@
 @if (Node is LierneDocumentViewLayoutTabs tabs && Group(tabs.GroupIndex) is { } group)
 {
     <div class="lierne-document-view-layout">
-    <FlareStack Height="100%" MinHeight="0" MinWidth="0" StretchItems="true">
+    <FlareStack Height="100%" MinHeight="0" MinWidth="0" StretchItems>
         @if (group.Views.Count > 0 && group.ShowTabs)
         {
             var visibleViews = VisibleViews(group);
-            <FlareTabs FillHeight="true"
+            <FlareTabs FillHeight
                        Lazy="@(!group.ShowAdditionalViewsMenu)"
                        Placement="@ToTabsPlacement(group.Placement)"
                        Variant="@ToTabsVariant(group.Variant)"
@@ -86,7 +86,7 @@
 else if (Node is LierneDocumentViewLayoutSplit split && Split(split.SplitIndex) is { } info)
 {
     <div class="lierne-document-view-layout">
-    <FlareStack Height="100%" MinHeight="0" MinWidth="0" StretchItems="true">
+    <FlareStack Height="100%" MinHeight="0" MinWidth="0" StretchItems>
         <FlareSplitPane Orientation="@ToSplitPaneOrientation(info.Axis)"
                         Fraction="@SplitFraction(info)"
                         FractionChanged="@(value => SplitFractionChanged(info.Index, value))"

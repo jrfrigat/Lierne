@@ -23,6 +23,10 @@ TestResults/
 # Local-only build overrides; see Directory.Build.local.props.example.
 Directory.Build.local.props
 
+# Generated: IDE launch profiles carry machine-specific ports.
+samples/**/Properties/launchSettings.json
+tests/**/Properties/launchSettings.json
+
 # Generated DocFX site and API.
 /docs/_site/
 /docs/.cache/

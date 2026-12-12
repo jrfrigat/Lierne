@@ -24,7 +24,7 @@
 }
 
 <FlareStack Gap="FlareSpacing.Small">
-    <FlareTextField Size="FlareSize.Sm" Type="search" Immediate="true" Placeholder="@searchLabel"
+    <FlareTextField Size="FlareSize.Sm" Type="search" Immediate Placeholder="@searchLabel"
                     InputAttributes="@(new Dictionary<string, object> { ["aria-label"] = searchLabel })"
                     Value="@_search" ValueChanged="Search" />
     @if (_error is { Length: > 0 })
@@ -46,7 +46,7 @@
         var visible = groups.SelectMany(group => group.OrderBy(command => command.Title, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(command => command.Id.Value, StringComparer.Ordinal)).ToArray();
         <FlareTable TItem="LierneCommandSetting" Items="@visible" GroupBy="command => command.Category"
-                    ColSpan="3" Dense="true">
+                    ColSpan="3" Dense>
             <HeaderContent>
                 <tr>
                     <th scope="col">@Text("commandsDescription")</th>

@@ -13,15 +13,15 @@
 @inject IJSRuntime JS
 
 <FlareStack Gap="FlareSpacing.Small">
-    <FlareStack Row="true" Wrap="true" Align="FlareAlignItems.Start" Gap="FlareSpacing.Small">
-        <FlarePaper Outlined="true" Padding="FlareSpacing.Small" Style="flex: 1 1 20rem; min-inline-size: 0;">
+    <FlareStack Row Wrap Align="FlareAlignItems.Start" Gap="FlareSpacing.Small">
+        <FlarePaper Outlined Padding="FlareSpacing.Small" Style="flex: 1 1 20rem; min-inline-size: 0;">
             <FlareStack Gap="FlareSpacing.Small">
                 <FlareText Weight="FontWeight.SemiBold">@Text("transferImportSections")</FlareText>
                 @if (_importStatus)
                 {
                     @StatusMessage()
                 }
-                <FlareStack Row="true">
+                <FlareStack Row>
                     <FlareFileUploadButton Variant="ButtonVariant.Outlined" Size="FlareSize.Sm"
                                            Accept=".json,application/json" MaxFiles="1" MaxFileSize="@MaxFileBytes"
                                            Disabled="@_busy" Text="@Text("importSettings")" AriaLabel="@Text("importSettings")"
@@ -36,7 +36,7 @@
             </FlareStack>
         </FlarePaper>
 
-        <FlarePaper Outlined="true" Padding="FlareSpacing.Small" Style="flex: 1 1 20rem; min-inline-size: 0;">
+        <FlarePaper Outlined Padding="FlareSpacing.Small" Style="flex: 1 1 20rem; min-inline-size: 0;">
             <FlareStack Gap="FlareSpacing.Small">
                 <FlareText Weight="FontWeight.SemiBold">@Text("transferExportSections")</FlareText>
                 @if (_exportSections.Length == 0)
@@ -47,7 +47,7 @@
                 {
                     @SelectionList(_exportSections, _exportSelection)
                 }
-                <FlareStack Row="true">
+                <FlareStack Row>
                     <FlareButton Variant="ButtonVariant.Outlined" Size="FlareSize.Sm"
                                  Disabled="@(_busy || _exportSelection.Count == 0)" OnClick="ExportAsync">
                         <LeadingIcon><FlareIconView Value="FlareIcons.Download" Size="1rem" /></LeadingIcon>
