@@ -26,6 +26,13 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         Data = "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"
     };
 
+    // Flare sizes its own tab close control from the tab tokens, but this action is host content:
+    // map the Xs icon-button measurements onto the same tokens and keep the 24px/16px Xs default
+    // when a theme leaves them unset.
+    private static readonly string TabCloseStyle =
+        $"{Flare.Css.Tokens.Button.IconOnlySize.Xs}: var({Flare.Css.Tokens.Tabs.CloseSize}, 1.5rem); " +
+        $"{Flare.Css.Tokens.Button.IconOnlyIconSize.Xs}: var({Flare.Css.Tokens.Tabs.CloseIconSize}, 1rem)";
+
     private DockNode _layout = new DockGroup("group:main", []);
     private DockItem[] _items = [];
     private Dictionary<string, LierneDockEntry> _entries = new(StringComparer.Ordinal);
