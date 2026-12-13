@@ -1202,6 +1202,56 @@ public sealed class LierneShellRenderTests
     }
 
     [Fact]
+    public async Task RestoringManyToolsBuildsTheModelOnce()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var storage = new WorkspaceStorage();
+        var plugin = new ManyToolsPlugin(5);
+        await using (var first = BuildProvider(storage, plugin))
+        await using (var scope = first.CreateAsyncScope())
+        {
+            var persistence = scope.ServiceProvider.GetRequiredService<LierneStatePersistence>();
+            await persistence.RestoreWorkspaceAsync(cancellationToken);
+            var tools = scope.ServiceProvider.GetRequiredService<ILierneToolWindowService>();
+            var panels = scope.ServiceProvider.GetRequiredService<IPanelService>();
+            var order = 20;
+            foreach (var tool in tools.ToolWindows)
+            {
+                Assert.True(tools.Hide(tool.Id).Success);
+                Assert.True(panels.Move(tool.Id, panels.Get(tool.Id)! with
+                {
+                    Region = LierneToolRegion.Right,
+                    Order = order++
+                }).Success);
+            }
+
+            await persistence.SaveWorkspaceAsync(new LierneWorkspaceLayout
+            {
+                Panels = panels.Placements.ToArray()
+            }, cancellationToken);
+        }
+
+        await using var restored = BuildProvider(storage, plugin);
+        var restoredTools = restored.GetRequiredService<ILierneToolWindowService>();
+        var restoredPanels = restored.GetRequiredService<IPanelService>();
+        var toolChanges = 0;
+        var panelChanges = 0;
+        restoredTools.Changed += () => toolChanges++;
+        restoredPanels.Changed += () => panelChanges++;
+        await using var renderer = new InteractiveRenderer(restored);
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartAsync();
+            var workspace = renderer.GetWorkspace();
+
+            Assert.Equal(1, workspace.ModelBuilds);
+            Assert.Equal(1, toolChanges);
+            Assert.Equal(1, panelChanges);
+        });
+    }
+
+    [Fact]
     public async Task AppliesSavedPanelPlacementsToThePanelService()
     {
         var tool = new ToolWindowId("app.explorer");
@@ -1636,6 +1686,27 @@ public sealed class LierneShellRenderTests
                 owner.Calls[index]++;
                 return ValueTask.FromResult(new CommandPresentation(
                     command, StringKey.Literal($"Batch {index}")));
+            }
+        }
+    }
+
+    private sealed class ManyToolsPlugin(int count) : ILiernePlugin
+    {
+        public PluginId Id => new("app.tools");
+
+        public StringKey DisplayName => StringKey.Literal("Many tools");
+
+        public IReadOnlyList<PluginId> DependsOn => [];
+
+        public void Configure(ILiernePluginBuilder builder)
+        {
+            for (var index = 0; index < count; index++)
+            {
+                builder.AddToolWindow(new ToolWindowDescriptor(
+                    new ToolWindowId($"app.tool{index}"),
+                    StringKey.Literal($"Tool {index}"),
+                    null,
+                    typeof(TestToolWindowComponent)));
             }
         }
     }

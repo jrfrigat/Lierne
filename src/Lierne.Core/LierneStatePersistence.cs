@@ -100,11 +100,24 @@ public sealed class LierneStatePersistence(
         if (text is not null)
         {
             var snapshot = Read<WorkspaceState>(LierneStateSection.Workspace, text);
+            var visibility = new Dictionary<ToolWindowId, bool>();
             foreach (var tool in tools.ToolWindows)
             {
                 if (snapshot.Tools?.TryGetValue(tool.Id.Value, out var visible) == true)
                 {
-                    _ = visible ? tools.Show(tool.Id) : tools.Hide(tool.Id);
+                    visibility[tool.Id] = visible;
+                }
+            }
+
+            if (tools is LierneToolWindowService toolService)
+            {
+                toolService.RestoreVisibility(visibility);
+            }
+            else
+            {
+                foreach (var (toolWindow, visible) in visibility)
+                {
+                    _ = visible ? tools.Show(toolWindow) : tools.Hide(toolWindow);
                 }
             }
 

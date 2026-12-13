@@ -58,6 +58,32 @@ public sealed class LierneToolWindowService : ILierneToolWindowService
     public bool IsVisible(ToolWindowId toolWindow) =>
         _windows.TryGetValue(toolWindow, out var window) && window.Visible;
 
+    internal LierneToolWindowInstance? Find(ToolWindowId toolWindow) =>
+        _windows.GetValueOrDefault(toolWindow);
+
+    /// <summary>Applies restored visibility to every known tool and notifies once.</summary>
+    /// <param name="visibility">The saved visibility by tool window id.</param>
+    internal void RestoreVisibility(IReadOnlyDictionary<ToolWindowId, bool> visibility)
+    {
+        var changed = false;
+        foreach (var (toolWindow, visible) in visibility)
+        {
+            if (_windows.TryGetValue(toolWindow, out var window) && window.Visible != visible)
+            {
+                _windows[toolWindow] = window with { Visible = visible };
+                changed = true;
+            }
+        }
+
+        if (!changed)
+        {
+            return;
+        }
+
+        _snapshot = null;
+        Changed?.Invoke();
+    }
+
     private LierneResult SetVisible(ToolWindowId toolWindow, bool visible)
     {
         if (!_windows.TryGetValue(toolWindow, out var window))

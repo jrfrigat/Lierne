@@ -172,7 +172,12 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
             _enableBottomPanel = EnableBottomPanel;
             _showStartPage = ShowStartPage;
             _hasBottomSurface = hasBottom;
-            Refresh(forceLayout: layoutChanged);
+            if (_workspaceReady)
+            {
+                // A restore paints the first model after the saved state is applied; before that
+                // a build here would be thrown away.
+                Refresh(forceLayout: layoutChanged);
+            }
         }
     }
 
@@ -346,12 +351,29 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 
         if (layout.Panels is { } saved)
         {
-            foreach (var placement in saved)
+            if (Panels is LiernePanelService panelService)
             {
-                if (!string.IsNullOrWhiteSpace(placement.Panel.Value) &&
-                    Panels.Get(placement.Panel) is not null)
+                var restored = new List<PanelPlacement>(saved.Count);
+                foreach (var placement in saved)
                 {
-                    Panels.Move(placement.Panel, placement);
+                    if (!string.IsNullOrWhiteSpace(placement.Panel.Value) &&
+                        Panels.Get(placement.Panel) is not null)
+                    {
+                        restored.Add(placement);
+                    }
+                }
+
+                panelService.RestorePlacements(restored);
+            }
+            else
+            {
+                foreach (var placement in saved)
+                {
+                    if (!string.IsNullOrWhiteSpace(placement.Panel.Value) &&
+                        Panels.Get(placement.Panel) is not null)
+                    {
+                        Panels.Move(placement.Panel, placement);
+                    }
                 }
             }
         }
@@ -491,6 +513,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 
     private LierneDockModel BuildModel(bool rebuildFractions = false)
     {
+        ModelBuilds++;
         var placements = Panels.Placements;
         List<PanelPlacement>? additional = null;
         var tools = ToolWindows.ToolWindows;
@@ -658,6 +681,11 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 
     private LierneToolWindowInstance? FindTool(ToolWindowId id)
     {
+        if (ToolWindows is LierneToolWindowService service)
+        {
+            return service.Find(id);
+        }
+
         var tools = ToolWindows.ToolWindows;
         for (var index = 0; index < tools.Count; index++)
         {
@@ -738,6 +766,8 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     internal IReadOnlyList<DockItem> Items => _items;
 
     internal IReadOnlyDictionary<string, LierneDockEntry> Entries => _entries;
+
+    internal int ModelBuilds { get; private set; }
 
     internal Task ApplyChangeAsync(DockLayoutChange change)
     {
@@ -998,7 +1028,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 
         _ = InvokeAsync(() =>
         {
-            if (_disposed)
+            if (_disposed || !_workspaceReady)
             {
                 return;
             }
@@ -1041,7 +1071,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 
         _ = InvokeAsync(() =>
         {
-            if (_disposed)
+            if (_disposed || !_workspaceReady)
             {
                 return;
             }
@@ -1055,11 +1085,11 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 
     private void OnPanelsChanged()
     {
-        if (!_applying)
+        if (!_applying && _workspaceReady)
         {
             _ = InvokeAsync(() =>
             {
-                if (!_disposed)
+                if (!_disposed && _workspaceReady)
                 {
                     Refresh();
                     SaveWorkspace();
@@ -1071,11 +1101,11 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 
     private void OnToolWindowsChanged()
     {
-        if (!_applying)
+        if (!_applying && _workspaceReady)
         {
             _ = InvokeAsync(() =>
             {
-                if (!_disposed)
+                if (!_disposed && _workspaceReady)
                 {
                     ActivateNewlyShownTools();
                     Refresh();

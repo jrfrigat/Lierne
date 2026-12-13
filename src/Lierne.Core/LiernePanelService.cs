@@ -18,14 +18,15 @@ public sealed class LiernePanelService : IPanelService
         ArgumentNullException.ThrowIfNull(tools);
         _tools = tools;
 
+        var windows = tools.ToolWindows.ToDictionary(window => window.Id);
         var orderByRegion = new Dictionary<LierneToolRegion, int>();
         foreach (var descriptor in catalog.ToolWindows)
         {
             var order = orderByRegion.GetValueOrDefault(descriptor.DefaultRegion);
             orderByRegion[descriptor.DefaultRegion] = order + 1;
-            var visible = tools.ToolWindows
-                .FirstOrDefault(window => window.Id == descriptor.Id)?
-                .Visible ?? descriptor.DefaultVisible;
+            var visible = windows.TryGetValue(descriptor.Id, out var window)
+                ? window.Visible
+                : descriptor.DefaultVisible;
             _placements[descriptor.Id] = new PanelPlacement(
                 descriptor.Id,
                 descriptor.DefaultRegion,
@@ -133,6 +134,26 @@ public sealed class LiernePanelService : IPanelService
         _placements[panel] = placement with { Pinned = pinned };
         Notify();
         return LierneResult.Ok;
+    }
+
+    /// <summary>Applies restored placements to every known panel and notifies once.</summary>
+    /// <param name="placements">The saved placements; unknown panels are ignored.</param>
+    internal void RestorePlacements(IReadOnlyList<PanelPlacement> placements)
+    {
+        var changed = false;
+        foreach (var placement in placements)
+        {
+            if (_placements.TryGetValue(placement.Panel, out var current) && current != placement)
+            {
+                _placements[placement.Panel] = placement;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            Notify();
+        }
     }
 
     private static double SizeFor(LierneToolRegion region) =>
