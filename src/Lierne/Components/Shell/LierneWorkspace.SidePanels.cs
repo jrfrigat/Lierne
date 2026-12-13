@@ -105,6 +105,8 @@ public partial class LierneWorkspace
             return;
         }
 
+        // Pin, collapse and overlay changes are captured by the cached DockSidePanel values.
+        _sideDockAttributes = null;
         SaveWorkspace();
         StateHasChanged();
     });
@@ -145,7 +147,10 @@ public partial class LierneWorkspace
     private static LiernePanelState PersistentSidePanel(LiernePanelState state) =>
         state.Pinned ? state : state with { Collapsed = true };
 
-    private IReadOnlyDictionary<string, object?> SideDockAttributes => new Dictionary<string, object?>
+    internal IReadOnlyDictionary<string, object?> SideDockAttributes =>
+        _sideDockAttributes ??= BuildSideDockAttributes();
+
+    private Dictionary<string, object?> BuildSideDockAttributes() => new()
     {
         [nameof(FlareDockWorkspace.GroupTabs)] = (Func<DockGroup, DockGroupTabs>)GroupTabsFor,
         [nameof(FlareDockWorkspace.StartPanel)] = GetSidePanel(LierneToolRegion.Left, "split:left"),

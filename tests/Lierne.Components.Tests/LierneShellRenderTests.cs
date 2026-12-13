@@ -542,6 +542,112 @@ public sealed class LierneShellRenderTests
     }
 
     [Fact]
+    public async Task DockModelRebuildReusesUnchangedItemsAndEntries()
+    {
+        await using var provider = BuildProvider();
+        var panels = provider.GetRequiredService<IPanelService>();
+        await using var renderer = new InteractiveRenderer(provider);
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartAsync();
+            var workspace = renderer.GetWorkspace();
+            var items = workspace.Items.ToArray();
+            var entries = new Dictionary<string, LierneDockEntry>(workspace.Entries);
+            Assert.NotEmpty(items);
+
+            Assert.True(panels.SetPinned(new ToolWindowId("app.explorer"), false).Success);
+
+            Assert.Equal(items.Length, workspace.Items.Count);
+            for (var index = 0; index < items.Length; index++)
+            {
+                Assert.Same(items[index], workspace.Items[index]);
+                Assert.Same(entries[items[index].Key], workspace.Entries[items[index].Key]);
+            }
+        });
+    }
+
+    [Fact]
+    public async Task SideDockAttributesAreCachedUntilTheLayoutChanges()
+    {
+        await using var provider = BuildProvider();
+        var documents = provider.GetRequiredService<ILierneDocumentService>();
+        var panels = provider.GetRequiredService<IPanelService>();
+        var document = documents.Open(new("app.document")).Data!;
+        await using var renderer = new InteractiveRenderer(provider);
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartAsync();
+            var workspace = renderer.GetWorkspace();
+            var attributes = workspace.SideDockAttributes;
+
+            Assert.True(documents.SetStatusIcon(document.Id, "connected", "#abcdef").Success);
+            Assert.Same(attributes, workspace.SideDockAttributes);
+
+            Assert.True(panels.SetPinned(new ToolWindowId("app.explorer"), false).Success);
+            Assert.NotSame(attributes, workspace.SideDockAttributes);
+        });
+    }
+
+    [Fact]
+    public async Task ToolWindowContextIsReusedUntilTheToolInstanceChanges()
+    {
+        await using var provider = BuildProvider();
+        var tools = provider.GetRequiredService<ILierneToolWindowService>();
+        var panels = provider.GetRequiredService<IPanelService>();
+        var tool = new ToolWindowId("app.explorer");
+        await using var renderer = new InteractiveRenderer(provider);
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartAsync();
+            var first = renderer.FindComponent<TestToolWindowComponent>()!.Context;
+
+            Assert.True(panels.SetPinned(tool, false).Success);
+            Assert.Same(first, renderer.FindComponent<TestToolWindowComponent>()!.Context);
+
+            Assert.True(tools.Hide(tool).Success);
+            Assert.True(tools.Show(tool).Success);
+            Assert.NotSame(first, renderer.FindComponent<TestToolWindowComponent>()!.Context);
+        });
+    }
+
+    [Fact]
+    public async Task SplitViewContextsAreCachedUntilTheDocumentChanges()
+    {
+        await using var provider = BuildProvider(new SplitViewPlugin());
+        var documents = provider.GetRequiredService<ILierneDocumentService>();
+        var service = Assert.IsType<LierneDocumentService>(documents);
+        var document = documents.Open(SplitViewPlugin.Type).Data!;
+        var layout = service.GetViewLayout(SplitViewPlugin.Type);
+        var parameters = new Dictionary<string, object?>
+        {
+            [nameof(LierneDocumentViewLayoutHost.Document)] = document,
+            [nameof(LierneDocumentViewLayoutHost.Layout)] = layout,
+            [nameof(LierneDocumentViewLayoutHost.Node)] = layout.Root
+        };
+        await using var renderer = new InteractiveRenderer(provider);
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartComponentAsync(typeof(LierneDocumentViewLayoutHost), parameters);
+            var first = renderer.FindInRoot<SummaryViewComponent>()!.Context;
+
+            await renderer.UpdateComponentAsync(parameters);
+            Assert.Same(first, renderer.FindInRoot<SummaryViewComponent>()!.Context);
+
+            var changed = document with { Payload = "updated", Version = document.Version + 1 };
+            var changedParameters = new Dictionary<string, object?>(parameters)
+            {
+                [nameof(LierneDocumentViewLayoutHost.Document)] = changed
+            };
+            await renderer.UpdateComponentAsync(changedParameters);
+            Assert.NotSame(first, renderer.FindInRoot<SummaryViewComponent>()!.Context);
+        });
+    }
+
+    [Fact]
     public async Task SelectingATabSavesOnceAndReselectingItDoesNotSave()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -1496,6 +1602,7 @@ public sealed class LierneShellRenderTests
     {
         private int _shellId;
         private int _workspaceId = -1;
+        private int _componentId = -1;
 
         public override Dispatcher Dispatcher { get; } = Dispatcher.CreateDefault();
         public int Batches { get; private set; }
@@ -1522,6 +1629,17 @@ public sealed class LierneShellRenderTests
             _workspaceId = AssignRootComponentId(InstantiateComponent(typeof(LierneWorkspace)));
             return RenderRootComponentAsync(_workspaceId, ParameterView.FromDictionary(parameters));
         }
+
+        public Task StartComponentAsync(Type componentType, Dictionary<string, object?> parameters)
+        {
+            _componentId = AssignRootComponentId(InstantiateComponent(componentType));
+            return RenderRootComponentAsync(_componentId, ParameterView.FromDictionary(parameters));
+        }
+
+        public Task UpdateComponentAsync(Dictionary<string, object?> parameters) =>
+            RenderRootComponentAsync(_componentId, ParameterView.FromDictionary(parameters));
+
+        public T? FindInRoot<T>() where T : class, IComponent => FindIn<T>(_componentId);
 
         public LierneWorkspace GetRootWorkspace() =>
             (LierneWorkspace)GetComponentState(_workspaceId).Component;

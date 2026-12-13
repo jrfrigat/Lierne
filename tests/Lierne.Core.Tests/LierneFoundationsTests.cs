@@ -116,6 +116,28 @@ public sealed class LierneFoundationsTests
     }
 
     [Fact]
+    public void CatalogIndexesDocumentsAndToolWindowsById()
+    {
+        var documentType = new DocumentTypeId("tests.indexedDocument");
+        var toolWindow = new ToolWindowId("tests.indexedTool");
+        var catalog = LiernePluginCatalog.Build(
+        [
+            new TestPlugin("tests.catalog", builder =>
+            {
+                builder.AddDocument(new DocumentDescriptor(
+                    documentType, TestDescriptors.Key("indexedDocument"), null, typeof(object)));
+                builder.AddToolWindow(new ToolWindowDescriptor(
+                    toolWindow, TestDescriptors.Key("indexedTool"), null, typeof(object)));
+            })
+        ]);
+
+        Assert.Same(catalog.Documents.Single(), catalog.DocumentFor(documentType));
+        Assert.Same(catalog.ToolWindows.Single(), catalog.ToolWindowFor(toolWindow));
+        Assert.Null(catalog.DocumentFor(new DocumentTypeId("tests.missingDocument")));
+        Assert.Null(catalog.ToolWindowFor(new ToolWindowId("tests.missingTool")));
+    }
+
+    [Fact]
     public void FoundationServicesAreRegisteredForEachScope()
     {
         var services = new ServiceCollection();

@@ -156,14 +156,36 @@ public partial class LierneDocumentViewLayoutHost
             ? DocumentViewSplitLayout.ClampFraction(saved)
             : split.Fraction;
 
-    private Dictionary<string, object?> ViewParameters(DocumentViewDescriptor view) => new()
+    private LierneDocumentInstance? _parameterDocument;
+    private LierneDocumentViewLayout? _parameterLayout;
+    private readonly Dictionary<DocumentViewId, Dictionary<string, object?>> _viewParameters = [];
+
+    private Dictionary<string, object?> ViewParameters(DocumentViewDescriptor view)
     {
-        [nameof(LierneDocumentViewComponent.Context)] = new LierneDocumentViewContext(
-            Document,
-            view,
-            Commands,
-            Documents,
-            Localizer,
-            Services)
-    };
+        // Blazor compares the DynamicComponent parameter dictionary by reference. Reusing it is
+        // only safe while the document snapshot and the layout it was built from are unchanged.
+        if (!ReferenceEquals(_parameterDocument, Document) || !ReferenceEquals(_parameterLayout, Layout))
+        {
+            _parameterDocument = Document;
+            _parameterLayout = Layout;
+            _viewParameters.Clear();
+        }
+
+        if (!_viewParameters.TryGetValue(view.Id, out var parameters))
+        {
+            parameters = new Dictionary<string, object?>
+            {
+                [nameof(LierneDocumentViewComponent.Context)] = new LierneDocumentViewContext(
+                    Document,
+                    view,
+                    Commands,
+                    Documents,
+                    Localizer,
+                    Services)
+            };
+            _viewParameters.Add(view.Id, parameters);
+        }
+
+        return parameters;
+    }
 }

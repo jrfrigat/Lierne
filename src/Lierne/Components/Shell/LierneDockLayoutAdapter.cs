@@ -21,7 +21,7 @@ internal sealed class LierneDockEntry(
     public LierneDockEntryKind Kind { get; } = kind;
     public int ItemIndex { get; set; }
     public LierneDocumentInstance? Document { get; set; } = document;
-    public PanelPlacement? Panel { get; } = panel;
+    public PanelPlacement? Panel { get; set; } = panel;
 }
 
 /// <summary>The dock topology and catalog built from the semantic Lierne workspace.</summary>
@@ -41,7 +41,7 @@ internal static class LierneDockLayoutAdapter
         LierneDocumentInstance? activeDocument,
         IReadOnlyList<PanelPlacement> placements,
         IReadOnlyList<LierneToolWindowInstance> tools,
-        IReadOnlyList<ToolWindowDescriptor> descriptors,
+        IReadOnlyDictionary<ToolWindowId, ToolWindowDescriptor> descriptors,
         IReadOnlyDictionary<LierneToolRegion, LiernePanelState> panelStates,
         IReadOnlyDictionary<LierneDockLocation, string?> selectedDocuments,
         Func<StringKey, string> localize,
@@ -51,7 +51,10 @@ internal static class LierneDockLayoutAdapter
         bool hasBottom,
         LierneDockLayout layoutMode = LierneDockLayout.BottomFullWidth,
         DockNode? current = null,
-        IReadOnlyDictionary<string, double>? fractions = null)
+        IReadOnlyDictionary<string, double>? fractions = null,
+        bool placementsSorted = false,
+        IReadOnlyDictionary<string, LierneDockEntry>? previousEntries = null,
+        IReadOnlyList<DockItem>? previousItems = null)
     {
         var visible = new HashSet<ToolWindowId>();
         for (var index = 0; index < tools.Count; index++)
@@ -62,26 +65,36 @@ internal static class LierneDockLayoutAdapter
             }
         }
 
+        // The concrete panel service already keeps its snapshot in dock order; only a custom
+        // service, or placements assembled by the caller, still needs the ordering pass.
         var panelOrder = placements
             .Where(placement => visible.Contains(placement.Panel))
-            .OrderBy(placement => placement.Region)
-            .ThenBy(placement => placement.Slot)
-            .ThenBy(placement => placement.Order)
-            .ThenBy(placement => placement.Panel.Value, StringComparer.Ordinal)
-            .ToArray();
-        var descriptorById = descriptors.ToDictionary(descriptor => descriptor.Id);
-        var capacity = documents.Count + panelOrder.Length + (showStartPage ? 1 : 0) + (hasBottom ? 1 : 0);
+            .ToList();
+        if (!placementsSorted)
+        {
+            panelOrder = panelOrder
+                .OrderBy(placement => placement.Region)
+                .ThenBy(placement => placement.Slot)
+                .ThenBy(placement => placement.Order)
+                .ThenBy(placement => placement.Panel.Value, StringComparer.Ordinal)
+                .ToList();
+        }
+
+        var previousItemByKey = previousItems is { Count: > 0 }
+            ? previousItems.ToDictionary(item => item.Key, StringComparer.Ordinal)
+            : null;
+        var capacity = documents.Count + panelOrder.Count + (showStartPage ? 1 : 0) + (hasBottom ? 1 : 0);
         var entries = new Dictionary<string, LierneDockEntry>(capacity, StringComparer.Ordinal);
         var items = new List<DockItem>(capacity);
         var panelKeys = new Dictionary<LierneToolRegion, List<string>>();
         foreach (var placement in panelOrder)
         {
             var key = PanelKey(placement.Panel);
-            entries[key] = new LierneDockEntry(LierneDockEntryKind.Panel, panel: placement);
-            var title = descriptorById.TryGetValue(placement.Panel, out var descriptor)
+            entries[key] = Entry(key, LierneDockEntryKind.Panel, panel: placement);
+            var title = descriptors.TryGetValue(placement.Panel, out var descriptor)
                 ? localize(descriptor.Title)
                 : placement.Panel.Value;
-            items.Add(new DockItem(key, title, KeepAlive: true, CanClose: true));
+            items.Add(Item(key, title, canClose: true));
             if (!panelKeys.TryGetValue(placement.Region, out var list))
             {
                 panelKeys[placement.Region] = list = [];
@@ -94,8 +107,8 @@ internal static class LierneDockLayoutAdapter
         foreach (var document in documents)
         {
             var key = DocumentKey(document.Id);
-            entries[key] = new LierneDockEntry(LierneDockEntryKind.Document, document: document);
-            items.Add(new DockItem(key, localize(document.Title), KeepAlive: true, CanClose: true));
+            entries[key] = Entry(key, LierneDockEntryKind.Document, document: document);
+            items.Add(Item(key, localize(document.Title), canClose: true));
             if (!documentKeys.TryGetValue(document.Location, out var list))
             {
                 documentKeys[document.Location] = list = [];
@@ -107,14 +120,40 @@ internal static class LierneDockLayoutAdapter
         var hasStart = showStartPage && !documentKeys.ContainsKey(LierneDockLocation.Main);
         if (hasStart)
         {
-            entries[StartKey] = new LierneDockEntry(LierneDockEntryKind.Start);
-            items.Add(new DockItem(StartKey, startTitle, KeepAlive: true, CanClose: false));
+            entries[StartKey] = Entry(StartKey, LierneDockEntryKind.Start);
+            items.Add(Item(StartKey, startTitle, canClose: false));
         }
 
         if (hasBottom)
         {
-            entries[BottomKey] = new LierneDockEntry(LierneDockEntryKind.Bottom);
-            items.Add(new DockItem(BottomKey, bottomTitle, KeepAlive: true, CanClose: false));
+            entries[BottomKey] = Entry(BottomKey, LierneDockEntryKind.Bottom);
+            items.Add(Item(BottomKey, bottomTitle, canClose: false));
+        }
+
+        // A rebuild keeps every entry the dock still owns, so a tab that did not change keeps its
+        // snapshot and the workspace does not allocate a new object for the whole catalog.
+        LierneDockEntry Entry(
+            string key,
+            LierneDockEntryKind kind,
+            LierneDocumentInstance? document = null,
+            PanelPlacement? panel = null)
+        {
+            if (previousEntries?.TryGetValue(key, out var reused) == true && reused.Kind == kind)
+            {
+                reused.Document = document;
+                reused.Panel = panel;
+                return reused;
+            }
+
+            return new LierneDockEntry(kind, document, panel);
+        }
+
+        DockItem Item(string key, string title, bool canClose)
+        {
+            var item = new DockItem(key, title, KeepAlive: true, CanClose: canClose);
+            return previousItemByKey?.TryGetValue(key, out var previous) == true && previous == item
+                ? previous
+                : item;
         }
 
         string? SelectedDocument(LierneDockLocation location) => activeDocument?.Location == location

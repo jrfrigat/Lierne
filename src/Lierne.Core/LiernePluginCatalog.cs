@@ -12,6 +12,8 @@ public sealed class LiernePluginCatalog
 {
     private readonly IReadOnlyDictionary<DocumentTypeId, IReadOnlyList<DocumentViewDescriptor>>
         _viewsByType;
+    private readonly IReadOnlyDictionary<DocumentTypeId, DocumentDescriptor> _documentsById;
+    private readonly IReadOnlyDictionary<ToolWindowId, ToolWindowDescriptor> _toolWindowsById;
     private readonly IReadOnlyDictionary<ExtensionPointId, object> _extensionPoints;
     private readonly Dictionary<LierneShellSlot, ShellContentDescriptor> _shellContentsBySlot;
 
@@ -49,6 +51,8 @@ public sealed class LiernePluginCatalog
                     .OrderBy(view => view.Order)
                     .ThenBy(view => view.Id.Value, StringComparer.Ordinal)
                     .ToArray());
+        _documentsById = IndexById(documents, document => document.Id);
+        _toolWindowsById = IndexById(toolWindows, toolWindow => toolWindow.Id);
         ToolWindows = toolWindows;
         Commands = commands;
         CommandRegistrations = commandRegistrations;
@@ -160,6 +164,18 @@ public sealed class LiernePluginCatalog
     public bool HasErrors =>
         Diagnostics.Any(diagnostic => diagnostic.Severity == LierneDiagnosticSeverity.Error);
 
+    /// <summary>Gets the descriptor of a composed document type.</summary>
+    /// <param name="typeId">The document type id.</param>
+    /// <returns>The descriptor, or <see langword="null"/> when the type is not composed.</returns>
+    public DocumentDescriptor? DocumentFor(DocumentTypeId typeId) =>
+        _documentsById.GetValueOrDefault(typeId);
+
+    /// <summary>Gets the descriptor of a composed tool window.</summary>
+    /// <param name="toolWindow">The tool window id.</param>
+    /// <returns>The descriptor, or <see langword="null"/> when the tool window is not composed.</returns>
+    public ToolWindowDescriptor? ToolWindowFor(ToolWindowId toolWindow) =>
+        _toolWindowsById.GetValueOrDefault(toolWindow);
+
     /// <summary>Gets the document views contributed to one document type.</summary>
     /// <param name="typeId">The document type id.</param>
     /// <returns>
@@ -171,6 +187,24 @@ public sealed class LiernePluginCatalog
         _viewsByType.TryGetValue(typeId, out var views)
             ? views
             : Array.Empty<DocumentViewDescriptor>();
+
+    internal IReadOnlyDictionary<DocumentTypeId, DocumentDescriptor> DocumentsById => _documentsById;
+
+    internal IReadOnlyDictionary<ToolWindowId, ToolWindowDescriptor> ToolWindowsById => _toolWindowsById;
+
+    private static IReadOnlyDictionary<TKey, T> IndexById<T, TKey>(
+        IReadOnlyList<T> descriptors, Func<T, TKey> key) where TKey : notnull
+    {
+        // Duplicate ids are a composition error; keep the first contribution so the index cannot
+        // turn that diagnostic into an exception while the catalog is being built.
+        var index = new Dictionary<TKey, T>(descriptors.Count);
+        foreach (var descriptor in descriptors)
+        {
+            index.TryAdd(key(descriptor), descriptor);
+        }
+
+        return index;
+    }
 
     /// <summary>Composes the plugins and validates the contributions they declare.</summary>
     /// <param name="plugins">The plugins in declaration order.</param>

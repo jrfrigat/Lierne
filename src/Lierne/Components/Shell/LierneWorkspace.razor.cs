@@ -35,7 +35,10 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 
     private DockNode _layout = new DockGroup("group:main", []);
     private DockItem[] _items = [];
+    private IReadOnlyList<DockItem> _baseItems = [];
     private Dictionary<string, LierneDockEntry> _entries = new(StringComparer.Ordinal);
+    private readonly Dictionary<ToolWindowId, (LierneToolWindowInstance Tool, Dictionary<string, object?> Parameters)>
+        _toolParameters = [];
     private DockNode? _canonicalLayout;
     private RenderFragment<DockItem> _dockContentTemplate = default!;
     private RenderFragment<DockItem> _dockTabLabelTemplate = default!;
@@ -62,6 +65,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     private bool _applying;
     private bool _detailedDocumentChanges;
     private bool _disposed;
+    private IReadOnlyDictionary<string, object?>? _sideDockAttributes;
 
     [Inject] private ILierneDocumentService Documents { get; set; } = default!;
     [Inject] private IPanelService Panels { get; set; } = default!;
@@ -154,6 +158,9 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     /// <inheritdoc />
     protected override void OnParametersSet()
     {
+        // The side-dock attribute dictionary captures the parameters once; a new parameter set may
+        // have changed the options, templates or enabled regions it was built from.
+        _sideDockAttributes = null;
         var hasBottom = ShowBottomPanel && BottomSurface is not null;
         var dockLayout = DockOptions?.Layout ?? LierneDockLayout.BottomFullWidth;
         var layoutChanged = _dockLayout != dockLayout;
@@ -358,6 +365,8 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 
     private void Refresh(bool forceLayout = false, bool rebuildFractions = false)
     {
+        // The side-panel descriptors carry the current split presence and panel mode.
+        _sideDockAttributes = null;
         var model = BuildModel(rebuildFractions);
         if (forceLayout || !LierneDockLayoutAdapter.SameLayout(_canonicalLayout, model.Layout))
         {
@@ -380,6 +389,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         }
 
         _items = items;
+        _baseItems = model.Items;
         _entries = model.Entries;
     }
 
@@ -493,12 +503,13 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
             (additional ??= [.. placements]).Add(new PanelPlacement(tool.Id, tool.Region, Visible: true));
         }
 
+        var sortedPlacements = additional is null && Panels is LiernePanelService;
         return LierneDockLayoutAdapter.Build(
             Documents.Documents,
             Documents.Active,
             additional ?? placements,
             tools,
-            Catalog.ToolWindows,
+            Catalog.ToolWindowsById,
             PanelStates,
             _selection,
             Localizer.Get,
@@ -508,7 +519,10 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
             _hasBottomSurface,
             DockOptions?.Layout ?? LierneDockLayout.BottomFullWidth,
             rebuildFractions ? null : _layout,
-            rebuildFractions ? _restoredFractions : null);
+            rebuildFractions ? _restoredFractions : null,
+            placementsSorted: sortedPlacements,
+            previousEntries: _entries,
+            previousItems: _baseItems);
     }
 
     private void SyncSelection()
@@ -636,33 +650,9 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         return panel is not null ? Icons.Resolve(FindToolDescriptor(panel.Panel)?.IconKey) : null;
     }
 
-    private string? FindDocumentIconKey(DocumentTypeId type)
-    {
-        var descriptors = Catalog.Documents;
-        for (var index = 0; index < descriptors.Count; index++)
-        {
-            if (descriptors[index].Id == type)
-            {
-                return descriptors[index].IconKey;
-            }
-        }
+    private string? FindDocumentIconKey(DocumentTypeId type) => Catalog.DocumentFor(type)?.IconKey;
 
-        return null;
-    }
-
-    private ToolWindowDescriptor? FindToolDescriptor(ToolWindowId id)
-    {
-        var descriptors = Catalog.ToolWindows;
-        for (var index = 0; index < descriptors.Count; index++)
-        {
-            if (descriptors[index].Id == id)
-            {
-                return descriptors[index];
-            }
-        }
-
-        return null;
-    }
+    private ToolWindowDescriptor? FindToolDescriptor(ToolWindowId id) => Catalog.ToolWindowFor(id);
 
     private LierneToolWindowInstance? FindTool(ToolWindowId id)
     {
@@ -712,15 +702,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 
                 builder.OpenComponent<DynamicComponent>(0);
                 builder.AddAttribute(1, nameof(DynamicComponent.Type), descriptor.Component);
-                builder.AddAttribute(2, nameof(DynamicComponent.Parameters), new Dictionary<string, object?>
-                {
-                    [nameof(LierneToolWindowComponent.Context)] = new LierneToolWindowContext(
-                        tool,
-                        Commands,
-                        ToolWindows,
-                        Localizer,
-                        Services)
-                });
+                builder.AddAttribute(2, nameof(DynamicComponent.Parameters), ToolParameters(tool));
                 builder.CloseComponent();
                 break;
             case LierneDockEntryKind.Start when StartSurface is { } start:
@@ -732,9 +714,28 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         }
     };
 
+    private Dictionary<string, object?> ToolParameters(LierneToolWindowInstance tool)
+    {
+        if (_toolParameters.TryGetValue(tool.Id, out var cached) &&
+            ReferenceEquals(cached.Tool, tool))
+        {
+            return cached.Parameters;
+        }
+
+        var parameters = new Dictionary<string, object?>
+        {
+            [nameof(LierneToolWindowComponent.Context)] =
+                new LierneToolWindowContext(tool, Commands, ToolWindows, Localizer, Services)
+        };
+        _toolParameters[tool.Id] = (tool, parameters);
+        return parameters;
+    }
+
     internal DockNode Layout => _layout;
 
     internal IReadOnlyList<DockItem> Items => _items;
+
+    internal IReadOnlyDictionary<string, LierneDockEntry> Entries => _entries;
 
     internal Task ApplyChangeAsync(DockLayoutChange change)
     {
