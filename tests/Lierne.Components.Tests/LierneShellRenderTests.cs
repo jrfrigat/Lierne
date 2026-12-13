@@ -801,6 +801,63 @@ public sealed class LierneShellRenderTests
     }
 
     [Fact]
+    public async Task AThrowingDocumentViewShowsAnErrorWithoutBreakingTheRestOfTheLayout()
+    {
+        ThrowingViewComponent.Fail = true;
+        try
+        {
+            await using var provider = BuildProvider(new FailingViewPlugin());
+            var documents = provider.GetRequiredService<ILierneDocumentService>();
+            documents.Open(FailingViewPlugin.Type);
+
+            var html = WebUtility.HtmlDecode(await RenderAsync(provider));
+
+            Assert.Contains("This view stopped working", html, StringComparison.Ordinal);
+            Assert.Contains("summary-body", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("details-body", html, StringComparison.Ordinal);
+            Assert.Contains("Summary", html, StringComparison.Ordinal);
+            Assert.Contains("Details", html, StringComparison.Ordinal);
+        }
+        finally
+        {
+            ThrowingViewComponent.Fail = false;
+        }
+    }
+
+    [Fact]
+    public async Task RetryingAFailedDocumentViewRestoresIt()
+    {
+        ThrowingViewComponent.Fail = true;
+        try
+        {
+            await using var provider = BuildProvider(new FailingViewPlugin());
+            var documents = provider.GetRequiredService<ILierneDocumentService>();
+            documents.Open(FailingViewPlugin.Type);
+            await using var renderer = new InteractiveRenderer(provider);
+
+            await renderer.Dispatcher.InvokeAsync(async () =>
+            {
+                await renderer.StartAsync();
+                Assert.Null(renderer.FindComponent<ThrowingViewComponent>());
+                var boundaries = renderer.FindComponents<LierneViewErrorBoundary>();
+                Assert.NotEmpty(boundaries);
+
+                ThrowingViewComponent.Fail = false;
+                foreach (var boundary in boundaries)
+                {
+                    boundary.Recover();
+                }
+
+                Assert.NotNull(renderer.FindComponent<ThrowingViewComponent>());
+            });
+        }
+        finally
+        {
+            ThrowingViewComponent.Fail = false;
+        }
+    }
+
+    [Fact]
     public async Task MarksPreviewAndPinnedDocumentTabs()
     {
         await using var provider = BuildProvider();
@@ -1132,6 +1189,63 @@ public sealed class LierneShellRenderTests
         }
     }
 
+    private sealed class FailingViewPlugin : ILiernePlugin
+    {
+        public static readonly DocumentTypeId Type = new("app.failingDocument");
+        public static readonly DocumentViewId Summary = new("app.failingSummary");
+        public static readonly DocumentViewId Details = new("app.failingDetails");
+
+        public PluginId Id => new("app.failingViews");
+
+        public StringKey DisplayName => StringKey.Literal("Failing views");
+
+        public IReadOnlyList<PluginId> DependsOn => [];
+
+        public void Configure(ILiernePluginBuilder builder)
+        {
+            builder.AddDocument(new DocumentDescriptor(
+                Type,
+                StringKey.Literal("Failing document"),
+                null,
+                typeof(TestDocumentComponent))
+            {
+                ViewLayout = new DocumentViewSplitLayout(
+                    new DocumentViewTabsLayout([Summary]),
+                    new DocumentViewTabsLayout([Details]),
+                    DocumentViewSplitAxis.Horizontal,
+                    0.4)
+            });
+            builder.AddDocumentView(new DocumentViewDescriptor(
+                Type,
+                Summary,
+                StringKey.Literal("Summary"),
+                null,
+                typeof(SummaryViewComponent)));
+            builder.AddDocumentView(new DocumentViewDescriptor(
+                Type,
+                Details,
+                StringKey.Literal("Details"),
+                null,
+                typeof(ThrowingViewComponent),
+                Order: 10));
+        }
+    }
+
+    public sealed class ThrowingViewComponent : LierneDocumentViewComponent
+    {
+        public static bool Fail { get; set; }
+
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            if (Fail)
+            {
+                throw new InvalidOperationException("The document view failed to render.");
+            }
+
+            builder.AddContent(0, "details-body");
+        }
+    }
+
     private sealed class StyledViewPlugin : ILiernePlugin
     {
         public static readonly DocumentTypeId Type = new("app.styledViewDocument");
@@ -1426,6 +1540,38 @@ public sealed class LierneShellRenderTests
 
         private T Find<T>(string name) where T : class, IComponent =>
             FindIn<T>(_shellId) ?? throw new InvalidOperationException($"The shell did not render a {name}.");
+
+        public T? FindComponent<T>() where T : class, IComponent => FindIn<T>(_shellId);
+
+        public IReadOnlyList<T> FindComponents<T>() where T : class, IComponent
+        {
+            var components = new List<T>();
+            CollectIn(_shellId, components);
+            return components;
+        }
+
+        private void CollectIn<T>(int componentId, List<T> components) where T : class, IComponent
+        {
+            var frames = GetCurrentRenderTreeFrames(componentId);
+            for (var index = 0; index < frames.Count; index++)
+            {
+                var frame = frames.Array[index];
+                if (frame.FrameType != RenderTreeFrameType.Component)
+                {
+                    continue;
+                }
+
+                if (frame.Component is T component)
+                {
+                    components.Add(component);
+                }
+
+                if (frame.ComponentId != 0)
+                {
+                    CollectIn(frame.ComponentId, components);
+                }
+            }
+        }
 
         private T? FindIn<T>(int componentId, Func<T, bool>? matches = null) where T : class, IComponent
         {

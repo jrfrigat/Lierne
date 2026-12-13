@@ -65,8 +65,10 @@
                                 }
                             </LeadingIcon>
                             <ChildContent>
-                                <DynamicComponent Type="@view.Component"
-                                                  Parameters="@ViewParameters(view)" />
+                                <LierneViewErrorBoundary>
+                                    <DynamicComponent Type="@view.Component"
+                                                      Parameters="@ViewParameters(view)" />
+                                </LierneViewErrorBoundary>
                             </ChildContent>
                         </FlareTab>
                     }
@@ -77,8 +79,10 @@
         {
             @* The host asked for a chrome-less branch: the selected view fills the group. *@
             var view = group.Views[SelectedIndex(group, group.Views)];
-            <DynamicComponent Type="@view.Component"
-                              Parameters="@ViewParameters(view)" />
+            <LierneViewErrorBoundary>
+                <DynamicComponent Type="@view.Component"
+                                  Parameters="@ViewParameters(view)" />
+            </LierneViewErrorBoundary>
         }
     </FlareStack>
     </div>

@@ -96,4 +96,7 @@
   <data name="transferUnavailable" xml:space="preserve"><value>Unavailable: {0}</value></data>
   <data name="transferSelectAll" xml:space="preserve"><value>Select all</value></data>
   <data name="transferCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="viewErrorTitle" xml:space="preserve"><value>This view stopped working</value></data>
+  <data name="viewErrorDescription" xml:space="preserve"><value>The view could not be rendered. The rest of the workspace is still available.</value></data>
+  <data name="viewErrorRetry" xml:space="preserve"><value>Try again</value></data>
 </root>
