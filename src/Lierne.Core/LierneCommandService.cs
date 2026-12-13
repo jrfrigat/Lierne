@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Lierne;
 
 /// <summary>Executes commands, applies their predicates and notifies the observers.</summary>
-public sealed class LierneCommandService : ILierneCommandService, ICommandPresentationService
+public sealed class LierneCommandService : ILierneCommandService, ICommandPresentationService, IDisposable
 {
     private readonly Dictionary<CommandId, LierneCommandRegistration> _registrations;
     private readonly LiernePluginCatalog _catalog;
@@ -12,9 +12,20 @@ public sealed class LierneCommandService : ILierneCommandService, ICommandPresen
     private readonly ILierneContext _context;
     private readonly IServiceProvider _services;
     private readonly Lock _presentationLock = new();
+    private readonly Lock _refreshLock = new();
     private readonly Dictionary<CommandId, CommandPresentation> _presentations = [];
     private readonly Dictionary<CommandId, long> _pendingUpdates = [];
+    private readonly Dictionary<CommandId, LierneShortcutBinding> _shortcutByCommand = [];
+    private ILierneDocumentService? _documents;
+    private ILierneToolWindowService? _toolWindows;
+    private IPanelService? _panels;
+    private ILierneShortcutService? _shortcuts;
     private long _updateSequence;
+    private bool _watching;
+    private bool _shortcutIndexDirty = true;
+    private bool _refreshScheduled;
+    private bool _refreshAgain;
+    private bool _disposed;
 
     /// <summary>Creates the command service.</summary>
     /// <param name="catalog">The composed plugin catalog.</param>
@@ -49,8 +60,13 @@ public sealed class LierneCommandService : ILierneCommandService, ICommandPresen
     public event Action<CommandId>? Changed;
 
     /// <inheritdoc />
+    public event Action? Refreshed;
+
+    /// <inheritdoc />
     public CommandPresentation GetPresentation(CommandId command)
     {
+        EnsureWatching();
+        EnsureShortcutIndex();
         lock (_presentationLock)
         {
             if (_presentations.TryGetValue(command, out var cached))
@@ -77,6 +93,8 @@ public sealed class LierneCommandService : ILierneCommandService, ICommandPresen
         object? argument = null,
         CancellationToken cancellationToken = default)
     {
+        EnsureWatching();
+        EnsureShortcutIndex();
         if (!_registrations.ContainsKey(command))
         {
             return GetPresentation(command);
@@ -288,18 +306,12 @@ public sealed class LierneCommandService : ILierneCommandService, ICommandPresen
         }
 
         var descriptor = registration.Descriptor;
-        var bindings = _services.GetService<ILierneShortcutService>()?.Bindings;
-        string? shortcut = null;
-        if (bindings is not null)
+        string? shortcut;
+        lock (_presentationLock)
         {
-            for (var index = 0; index < bindings.Count; index++)
-            {
-                if (bindings[index].Command == command)
-                {
-                    shortcut = bindings[index].EffectiveShortcut;
-                    break;
-                }
-            }
+            shortcut = _shortcutByCommand.TryGetValue(command, out var binding)
+                ? binding.EffectiveShortcut
+                : null;
         }
         var enabled = registration.CanExecute?.Invoke(_context) ?? true;
         if (cached is not null && cached.Enabled == enabled && cached.ShortcutText == shortcut)
@@ -330,7 +342,231 @@ public sealed class LierneCommandService : ILierneCommandService, ICommandPresen
         }
     }
 
-    private static bool Matches(CommandDescriptor command, ReadOnlySpan<char> query)
+    private void NotifyRefreshed()
+    {
+        try
+        {
+            Refreshed?.Invoke();
+        }
+        catch (Exception exception)
+        {
+            Trace.TraceError("A command refresh observer failed: {0}", exception);
+        }
+    }
+
+    private void EnsureWatching()
+    {
+        if (_watching || _disposed)
+        {
+            return;
+        }
+
+        _watching = true;
+        _context.Changed += OnSourceChanged;
+        _documents = _services.GetService<ILierneDocumentService>();
+        if (_documents is not null)
+        {
+            _documents.Changed += OnSourceChanged;
+        }
+
+        _toolWindows = _services.GetService<ILierneToolWindowService>();
+        if (_toolWindows is not null)
+        {
+            _toolWindows.Changed += OnSourceChanged;
+        }
+
+        _panels = _services.GetService<IPanelService>();
+        if (_panels is not null)
+        {
+            _panels.Changed += OnSourceChanged;
+        }
+
+        _shortcuts = _services.GetService<ILierneShortcutService>();
+        if (_shortcuts is not null)
+        {
+            _shortcuts.Changed += OnSourceChanged;
+        }
+    }
+
+    private void EnsureShortcutIndex()
+    {
+        lock (_presentationLock)
+        {
+            if (!_shortcutIndexDirty)
+            {
+                return;
+            }
+
+            _shortcutIndexDirty = false;
+            _shortcutByCommand.Clear();
+            if (_shortcuts is not null)
+            {
+                foreach (var binding in _shortcuts.Bindings)
+                {
+                    _shortcutByCommand.TryAdd(binding.Command, binding);
+                }
+            }
+        }
+    }
+
+    private void OnSourceChanged()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        lock (_presentationLock)
+        {
+            _shortcutIndexDirty = true;
+            // A default presentation depends only on the current predicate and shortcut. Dropping
+            // it makes the next read current without running an update once per surface element.
+            List<CommandId>? stale = null;
+            foreach (var command in _presentations.Keys)
+            {
+                if (!_catalog.CommandUpdateHandlers.ContainsKey(command))
+                {
+                    (stale ??= []).Add(command);
+                }
+            }
+
+            if (stale is not null)
+            {
+                foreach (var command in stale)
+                {
+                    _presentations.Remove(command);
+                }
+            }
+        }
+
+        ScheduleRefresh();
+    }
+
+    private void ScheduleRefresh()
+    {
+        lock (_refreshLock)
+        {
+            if (_refreshScheduled)
+            {
+                _refreshAgain = true;
+                return;
+            }
+
+            _refreshScheduled = true;
+        }
+
+        _ = RefreshBatchAsync();
+    }
+
+    private async Task RefreshBatchAsync()
+    {
+        // Let every source change from the same operation land before touching the handlers.
+        await Task.Yield();
+        try
+        {
+            while (true)
+            {
+                lock (_refreshLock)
+                {
+                    _refreshAgain = false;
+                }
+
+                EnsureShortcutIndex();
+                CommandId[] handled;
+                lock (_presentationLock)
+                {
+                    handled = _catalog.CommandUpdateHandlers.Keys
+                        .Where(command => _presentations.ContainsKey(command))
+                        .ToArray();
+                }
+
+                foreach (var command in handled)
+                {
+                    if (_disposed)
+                    {
+                        break;
+                    }
+
+                    try
+                    {
+                        await UpdateAsync(command);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                    }
+                }
+
+                lock (_refreshLock)
+                {
+                    if (!_refreshAgain || _disposed)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+        finally
+        {
+            bool restart;
+            lock (_refreshLock)
+            {
+                _refreshScheduled = false;
+                restart = _refreshAgain && !_disposed;
+                if (restart)
+                {
+                    _refreshScheduled = true;
+                }
+            }
+
+            if (restart)
+            {
+                _ = RefreshBatchAsync();
+            }
+        }
+
+        if (!_disposed)
+        {
+            NotifyRefreshed();
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        if (!_watching)
+        {
+            return;
+        }
+
+        _context.Changed -= OnSourceChanged;
+        if (_documents is not null)
+        {
+            _documents.Changed -= OnSourceChanged;
+        }
+
+        if (_toolWindows is not null)
+        {
+            _toolWindows.Changed -= OnSourceChanged;
+        }
+
+        if (_panels is not null)
+        {
+            _panels.Changed -= OnSourceChanged;
+        }
+
+        if (_shortcuts is not null)
+        {
+            _shortcuts.Changed -= OnSourceChanged;
+        }
+    }
+
+    internal static bool Matches(CommandDescriptor command, ReadOnlySpan<char> query)
     {
         if (Contains(command.Id.Value, query) ||
             Contains(command.Title.Namespace, query) ||

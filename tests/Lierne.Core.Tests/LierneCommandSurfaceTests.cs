@@ -81,6 +81,52 @@ public sealed class LierneCommandSurfaceTests
     }
 
     [Fact]
+    public async Task SourceChangeRefreshesHandlersOnceAndRaisesRefreshed()
+    {
+        var handler = new CountingUpdateHandler(Run);
+        using var provider = BuildProvider(builder =>
+        {
+            builder.AddCommand(new CommandDescriptor(Run, TestDescriptors.Key("run")), TestDescriptors.NoOp);
+            builder.AddCommandUpdateHandler(Run, handler);
+        });
+        using var scope = provider.CreateScope();
+        var presentations = scope.ServiceProvider.GetRequiredService<ICommandPresentationService>();
+        var state = scope.ServiceProvider.GetRequiredService<ILierneContext>();
+        var refreshed = 0;
+        var firstRefreshed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        presentations.Refreshed += () =>
+        {
+            refreshed++;
+            firstRefreshed.TrySetResult(true);
+        };
+
+        await presentations.UpdateAsync(Run, cancellationToken: TestContext.Current.CancellationToken);
+        handler.Calls = 0;
+        state.Set("tests.changed", true);
+        await firstRefreshed.Task.WaitAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, handler.Calls);
+        Assert.Equal(1, refreshed);
+    }
+
+    [Fact]
+    public void ShortcutOverrideIsVisibleInTheDefaultPresentation()
+    {
+        using var provider = BuildProvider(builder =>
+            builder.AddCommand(
+                new CommandDescriptor(Run, TestDescriptors.Key("run"), DefaultShortcut: "Ctrl+R"),
+                TestDescriptors.NoOp));
+        using var scope = provider.CreateScope();
+        var presentations = scope.ServiceProvider.GetRequiredService<ICommandPresentationService>();
+        var shortcuts = scope.ServiceProvider.GetRequiredService<ILierneShortcutService>();
+
+        Assert.Equal("Ctrl+R", presentations.GetPresentation(Run).ShortcutText);
+        Assert.True(shortcuts.ApplyOverrides(
+            new Dictionary<string, string> { [Run.Value] = "Ctrl+U" }).Success);
+        Assert.Equal("Ctrl+U", presentations.GetPresentation(Run).ShortcutText);
+    }
+
+    [Fact]
     public void PlacementsAreOrderedInsideSurface()
     {
         using var provider = BuildProvider(builder =>
@@ -197,5 +243,18 @@ public sealed class LierneCommandSurfaceTests
             LierneCommandContext context,
             CancellationToken cancellationToken = default) =>
             context.Argument is true ? ValueTask.FromResult(updated) : new(pending);
+    }
+
+    private sealed class CountingUpdateHandler(CommandId command) : ICommandUpdateHandler
+    {
+        public int Calls { get; set; }
+
+        public ValueTask<CommandPresentation> UpdateAsync(
+            LierneCommandContext context,
+            CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return ValueTask.FromResult(new CommandPresentation(command, TestDescriptors.Key("updated")));
+        }
     }
 }

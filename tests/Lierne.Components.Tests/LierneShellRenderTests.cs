@@ -1116,6 +1116,70 @@ public sealed class LierneShellRenderTests
     }
 
     [Fact]
+    public async Task CommandSurfacesCoalesceOneRefreshPerOperation()
+    {
+        var plugin = new BatchCommandsPlugin(5);
+        await using var provider = BuildProvider(plugin);
+        var presentations = provider.GetRequiredService<ICommandPresentationService>();
+        var state = provider.GetRequiredService<ILierneContext>();
+        var tools = provider.GetRequiredService<ILierneToolWindowService>();
+        await using var renderer = new InteractiveRenderer(provider);
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartAsync();
+            Array.Clear(plugin.Calls);
+            var refreshed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            void OnRefreshed() => refreshed.TrySetResult(true);
+            presentations.Refreshed += OnRefreshed;
+            try
+            {
+                state.Set("batch.changed", 1);
+                Assert.True(tools.Hide(new ToolWindowId("app.explorer")).Success);
+                await refreshed.Task.WaitAsync(TestContext.Current.CancellationToken);
+            }
+            finally
+            {
+                presentations.Refreshed -= OnRefreshed;
+            }
+
+            Assert.All(plugin.Calls, count => Assert.Equal(1, count));
+        });
+    }
+
+    [Fact]
+    public async Task ThePaletteFiltersHundredsOfCommands()
+    {
+        const int commandCount = 300;
+        await using var provider = BuildProvider(new ManyCommandsPlugin(commandCount));
+        var palette = provider.GetRequiredService<LiernePaletteService>();
+        palette.Open();
+        await using var renderer = new InteractiveRenderer(provider);
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartAsync();
+            var field = renderer.FindComponent<FlareTextField>();
+            Assert.NotNull(field);
+            var component = renderer.GetPalette();
+            var all = component.Results.Count;
+            Assert.True(all >= commandCount);
+
+            await field!.ValueChanged.InvokeAsync("bench");
+            Assert.Equal(commandCount, component.Results.Count);
+
+            await field.ValueChanged.InvokeAsync("bench.command1");
+            Assert.Equal(100, component.Results.Count);
+
+            await field.ValueChanged.InvokeAsync("bench.command199");
+            Assert.Single(component.Results);
+
+            await field.ValueChanged.InvokeAsync(string.Empty);
+            Assert.Equal(all, component.Results.Count);
+        });
+    }
+
+    [Fact]
     public async Task RunsACommandFromThePalette()
     {
         var plugin = new PlacementPlugin();
@@ -1533,6 +1597,67 @@ public sealed class LierneShellRenderTests
                 new ShellContentId("app.start"),
                 LierneShellSlot.StartPage,
                 typeof(TestStartComponent)));
+    }
+
+    private sealed class BatchCommandsPlugin(int count) : ILiernePlugin
+    {
+        private static readonly RibbonGroupId Group = new("app.batch.group");
+
+        public int[] Calls { get; } = new int[count];
+
+        public PluginId Id => new("app.batch");
+
+        public StringKey DisplayName => StringKey.Literal("Batch commands");
+
+        public IReadOnlyList<PluginId> DependsOn => [];
+
+        public void Configure(ILiernePluginBuilder builder)
+        {
+            builder.AddRibbonGroup(new RibbonGroupDescriptor(Group, StringKey.Literal("Batch Group")));
+            for (var index = 0; index < count; index++)
+            {
+                var command = new CommandId($"batch.command{index}");
+                builder.AddCommand(
+                    new CommandDescriptor(command, StringKey.Literal($"Batch {index}")),
+                    (_, _) => Task.FromResult(LierneCommandResult.Ok()));
+                builder.AddCommandUpdateHandler(command, new CountingHandler(this, index, command));
+                builder.AddCommandPlacement(new CommandPlacementDescriptor(
+                    command, CommandSurface.Ribbon, Group.Value, index));
+            }
+        }
+
+        private sealed class CountingHandler(BatchCommandsPlugin owner, int index, CommandId command)
+            : ICommandUpdateHandler
+        {
+            public ValueTask<CommandPresentation> UpdateAsync(
+                LierneCommandContext context,
+                CancellationToken cancellationToken = default)
+            {
+                owner.Calls[index]++;
+                return ValueTask.FromResult(new CommandPresentation(
+                    command, StringKey.Literal($"Batch {index}")));
+            }
+        }
+    }
+
+    private sealed class ManyCommandsPlugin(int count) : ILiernePlugin
+    {
+        public PluginId Id => new("app.many");
+
+        public StringKey DisplayName => StringKey.Literal("Many commands");
+
+        public IReadOnlyList<PluginId> DependsOn => [];
+
+        public void Configure(ILiernePluginBuilder builder)
+        {
+            for (var index = 0; index < count; index++)
+            {
+                var command = new CommandId($"bench.command{index:000}");
+                builder.AddCommand(
+                    new CommandDescriptor(command, StringKey.Literal($"Bench command {index:000}")),
+                    (_, _) => Task.FromResult(LierneCommandResult.Ok()));
+            }
+        }
     }
 
     private sealed class PlacementPlugin : ILiernePlugin

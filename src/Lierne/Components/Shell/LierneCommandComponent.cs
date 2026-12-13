@@ -9,7 +9,6 @@ public abstract class LierneCommandComponent : ComponentBase, IDisposable
 {
     private CommandPresentation _presentation = null!;
     private CommandId? _requestedCommand;
-    private Func<Task>? _refreshPresentation;
     private Action? _readCachedPresentation;
     private Action? _render;
     private bool _disposed;
@@ -17,13 +16,8 @@ public abstract class LierneCommandComponent : ComponentBase, IDisposable
 
     [Inject] private ICommandPresentationService Presentations { get; set; } = default!;
     [Inject] private ILierneCommandService Commands { get; set; } = default!;
-    [Inject] private ILierneShortcutService Shortcuts { get; set; } = default!;
     [Inject] private ILierneLocalizer Localizer { get; set; } = default!;
     [Inject] private ILierneIconResolver Icons { get; set; } = default!;
-    [Inject] private ILierneContext State { get; set; } = default!;
-    [Inject] private ILierneDocumentService Documents { get; set; } = default!;
-    [Inject] private ILierneToolWindowService ToolWindows { get; set; } = default!;
-    [Inject] private IPanelService Panels { get; set; } = default!;
 
     /// <summary>Gets or sets the command shown by the surface element.</summary>
     [Parameter, EditorRequired]
@@ -74,12 +68,8 @@ public abstract class LierneCommandComponent : ComponentBase, IDisposable
     {
         _presentation = Presentations.GetPresentation(Command);
         Presentations.Changed += OnCommandChanged;
+        Presentations.Refreshed += OnPresentationsRefreshed;
         Localizer.Changed += OnLocalizerChanged;
-        Shortcuts.Changed += OnChanged;
-        State.Changed += OnChanged;
-        Documents.Changed += OnChanged;
-        ToolWindows.Changed += OnChanged;
-        Panels.Changed += OnChanged;
     }
 
     /// <inheritdoc />
@@ -100,12 +90,8 @@ public abstract class LierneCommandComponent : ComponentBase, IDisposable
     {
         _disposed = true;
         Presentations.Changed -= OnCommandChanged;
+        Presentations.Refreshed -= OnPresentationsRefreshed;
         Localizer.Changed -= OnLocalizerChanged;
-        Shortcuts.Changed -= OnChanged;
-        State.Changed -= OnChanged;
-        Documents.Changed -= OnChanged;
-        ToolWindows.Changed -= OnChanged;
-        Panels.Changed -= OnChanged;
     }
 
     private void OnCommandChanged(CommandId command)
@@ -116,11 +102,11 @@ public abstract class LierneCommandComponent : ComponentBase, IDisposable
         }
     }
 
-    private void OnChanged()
+    private void OnPresentationsRefreshed()
     {
         if (!_disposed)
         {
-            _ = InvokeAsync(_refreshPresentation ??= RefreshAsync);
+            _ = InvokeAsync(_readCachedPresentation ??= ReadCachedPresentation);
         }
     }
 

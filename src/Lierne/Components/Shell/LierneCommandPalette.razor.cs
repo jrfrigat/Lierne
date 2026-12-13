@@ -10,8 +10,10 @@ namespace Lierne;
 public partial class LierneCommandPalette : IDisposable
 {
     private IReadOnlyList<CommandDescriptor> _results = [];
+    private IReadOnlyList<CommandDescriptor> _commandPool = [];
     private readonly Dictionary<CommandId, CommandPlacementDescriptor> _placements = [];
     private string _query = string.Empty;
+    private string _lastQuery = string.Empty;
     private int _selected;
     private bool _open;
     private bool _focusSearch;
@@ -26,6 +28,8 @@ public partial class LierneCommandPalette : IDisposable
     [Inject] private ILierneIconResolver Icons { get; set; } = default!;
     [Inject] private LierneNotificationService Notifications { get; set; } = default!;
 
+    internal IReadOnlyList<CommandDescriptor> Results => _results;
+
     private string Title => Localizer.Get(LierneHostPlugin.Key("commandPalette"));
 
     private string Placeholder => Localizer.Get(LierneHostPlugin.Key("commandPalettePlaceholder"));
@@ -36,12 +40,16 @@ public partial class LierneCommandPalette : IDisposable
     protected override void OnInitialized()
     {
         Palette.Changed += OnPaletteChanged;
+        Presentations.Refreshed += OnPresentationsRefreshed;
         Localizer.Changed += OnLocalizerChanged;
         foreach (var placement in Placements.ForSurface(CommandSurface.Palette))
         {
             _placements.TryAdd(placement.Command, placement);
         }
 
+        _commandPool = Presentations.Search(string.Empty)
+            .Where(command => command.ArgumentType is null)
+            .ToArray();
         _open = Palette.IsOpen;
         if (_open)
         {
@@ -79,6 +87,7 @@ public partial class LierneCommandPalette : IDisposable
     {
         _disposed = true;
         Palette.Changed -= OnPaletteChanged;
+        Presentations.Refreshed -= OnPresentationsRefreshed;
         Localizer.Changed -= OnLocalizerChanged;
     }
 
@@ -94,12 +103,25 @@ public partial class LierneCommandPalette : IDisposable
         if (_open)
         {
             _query = string.Empty;
+            _lastQuery = string.Empty;
             _selected = 0;
             RefreshResults();
         }
 
         _ = InvokeAsync(StateHasChanged);
     }
+
+    private void OnPresentationsRefreshed() => _ = InvokeAsync(() =>
+    {
+        if (_disposed || !_open)
+        {
+            return;
+        }
+
+        // Visibility can change with the context; recompute from the pool, not incrementally.
+        RefreshResults(incremental: false);
+        StateHasChanged();
+    });
 
     private void OnLocalizerChanged() => _ = InvokeAsync(StateHasChanged);
 
@@ -110,12 +132,29 @@ public partial class LierneCommandPalette : IDisposable
         RefreshResults();
     }
 
-    private void RefreshResults()
+    private void RefreshResults(bool incremental = true)
     {
-        _results = Presentations.Search(_query)
-            .Where(command => command.ArgumentType is null &&
+        var query = _query.AsSpan().Trim();
+        var source = _commandPool;
+        if (incremental && _lastQuery.Length > 0 && _query.Length > _lastQuery.Length &&
+            query.StartsWith(_lastQuery.AsSpan(), StringComparison.OrdinalIgnoreCase))
+        {
+            // A longer query can only match a subset of the previous matches.
+            source = _results;
+        }
+
+        List<CommandDescriptor>? matches = null;
+        foreach (var command in source)
+        {
+            if (LierneCommandService.Matches(command, query) &&
                 Presentations.GetPresentation(command.Id).Visible)
-            .ToArray();
+            {
+                (matches ??= []).Add(command);
+            }
+        }
+
+        _results = matches ?? [];
+        _lastQuery = _query;
         if (_selected >= _results.Count)
         {
             _selected = Math.Max(0, _results.Count - 1);

@@ -104,6 +104,12 @@ public interface ICommandPresentationService
     /// <summary>Raised after a cached presentation is invalidated or updated.</summary>
     event Action<CommandId>? Changed;
 
+    /// <summary>
+    /// Raised once after a batch refresh completed. Surfaces re-read their cached presentation on
+    /// this signal instead of subscribing to every source that can change it.
+    /// </summary>
+    event Action? Refreshed;
+
     /// <summary>Gets the last known presentation, computing a default when none is cached.</summary>
     /// <param name="command">The command.</param>
     /// <returns>The presentation.</returns>
