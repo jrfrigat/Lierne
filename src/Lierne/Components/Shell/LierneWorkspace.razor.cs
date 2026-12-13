@@ -378,6 +378,8 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 
     private void SetModel(LierneDockModel model)
     {
+        // Every accepted dock model can change the split presence captured by DockSidePanel.
+        _sideDockAttributes = null;
         _canonicalLayout = model.Layout;
         var items = new DockItem[model.Items.Count];
         for (var index = 0; index < items.Length; index++)
