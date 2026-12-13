@@ -2,6 +2,26 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.6.0
+
+### Added
+
+- Look up a composed document type or tool window directly with `LiernePluginCatalog.DocumentFor(DocumentTypeId)` and `ToolWindowFor(ToolWindowId)`. The catalog builds both indexes once, and the dock, tab icons and panel rendering use them instead of scanning the descriptor lists.
+
+### Changed
+
+- Lierne now requires Flare 0.70.0 or later. Update any Flare packages pinned to earlier versions in the host. Flare 0.70.0 is a caching release: `FlareDataGrid`, `FlareSelect`, `FlareMultiSelect`, `FlareCombobox`, `FlareDockWorkspace`, tab overflow, `FlareGantt`, `FlareIcon` and `FlareIconView` reuse their projections, measured state and render fragments between renders, and a collection edited in place must be replaced with a new reference for the grid, the select family, the Gantt and the dock. Lierne now keeps the dock's item array, side-panel descriptors and dock delegates stable while the state did not change and replaces them when it did. The release also fixes a Gantt that kept a stale virtualized axis after `Virtualize` was turned off.
+- Document payload edits update only the document host instead of re-rendering the whole workspace and rebuilding its dock model. Workspace saves are coalesced over a quiet window and flushed on dispose, and only changed payloads are serialized. Command presentations refresh in one batch per change instead of once per surface element, shortcut bindings are indexed by command, and the command palette filters a cached command list. A restored workspace applies tool visibility and panel placements in one batch and builds its dock model once. Settings writes are coalesced, identical preference snapshots are skipped, and the Commands settings page caches its command catalog, shortcut index and filtered rows.
+- Saving a document no longer raises a tab-strip render when nothing visible changed.
+
+### Fixed
+
+- A document view that throws while rendering now shows a localized, retryable error inside its pane instead of leaving the previous DOM behind and a pane that no longer responds. The rest of the layout keeps working, and retrying restores the view.
+
+### Breaking changes
+
+- `ICommandPresentationService` gained the `Refreshed` event, raised once after a batch refresh. A custom implementation of the service must raise it so command surfaces re-read their cached presentations; consumers of the interface are unaffected.
+
 ## 0.5.3
 
 ### Changed
