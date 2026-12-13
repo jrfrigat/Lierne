@@ -100,7 +100,14 @@
 
     private LierneCommandSetting[] AllCommands => _commands ??= ReadCommandsAndIndex();
 
-    private string[] Conflicts => _conflicts ?? [];
+    private string[] Conflicts
+    {
+        get
+        {
+            _ = AllCommands;
+            return _conflicts ?? [];
+        }
+    }
 
     private LierneCommandSetting[] ReadCommandsAndIndex()
     {
@@ -143,6 +150,7 @@
 
     private IEnumerable<string> AssignedShortcutsFor(LierneCommandSetting command)
     {
+        _ = AllCommands;
         var assigned = _assignedShortcuts ?? [];
         var counts = _shortcutCounts ?? [];
         var ownCount = command.Shortcut is { } own ? counts.GetValueOrDefault(own) : 0;
