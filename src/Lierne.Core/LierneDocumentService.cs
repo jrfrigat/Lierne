@@ -274,7 +274,7 @@ public sealed class LierneDocumentService : ILierneDocumentService
         }
 
         var document = _documents[index];
-        var change = LierneDocumentChange.Workspace;
+        var change = LierneDocumentChange.None;
         if (!ReferenceEquals(document.Payload, payload))
         {
             _documents[index] = document with
@@ -283,7 +283,7 @@ public sealed class LierneDocumentService : ILierneDocumentService
                 Dirty = true,
                 Version = document.Version + 1
             };
-            change |= LierneDocumentChange.Content;
+            change = LierneDocumentChange.Content;
         }
         else if (payload is not null and not string)
         {
@@ -293,10 +293,14 @@ public sealed class LierneDocumentService : ILierneDocumentService
                 Dirty = true,
                 Version = document.Version + 1
             };
-            change |= LierneDocumentChange.Content;
+            change = LierneDocumentChange.Content;
         }
 
-        NotifyChanged(change);
+        if (change != LierneDocumentChange.None)
+        {
+            NotifyChanged(change, instanceId);
+        }
+
         return LierneResult.Ok;
     }
 
@@ -318,7 +322,7 @@ public sealed class LierneDocumentService : ILierneDocumentService
         }
 
         _documents[index] = document with { Dirty = false };
-        NotifyChanged(LierneDocumentChange.Tabs, instanceId);
+        NotifyChanged(LierneDocumentChange.Dirty, instanceId);
         return LierneResult.Ok;
     }
 
@@ -745,9 +749,11 @@ public sealed class LierneDocumentService : ILierneDocumentService
 [Flags]
 internal enum LierneDocumentChange
 {
+    None = 0,
     Tabs = 1,
     Selection = 2,
     Workspace = 4,
     Content = 8,
-    Structure = 16
+    Structure = 16,
+    Dirty = 32
 }

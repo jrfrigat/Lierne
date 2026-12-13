@@ -84,14 +84,24 @@
     {
         get
         {
+            // The workspace no longer re-renders for a content update, so the parameter snapshot
+            // may be older than the live document. Prefer the instance the service owns; a caller
+            // that passes a snapshot of a document the service does not know keeps that snapshot.
+            if (Documents is LierneDocumentService service &&
+                !string.IsNullOrEmpty(DocumentId) &&
+                service.Find(DocumentId) is { } current)
+            {
+                return current;
+            }
+
             if (Document is not null)
             {
                 return Document;
             }
 
-            if (Documents is LierneDocumentService service)
+            if (Documents is LierneDocumentService fallbackService)
             {
-                return service.Find(DocumentId);
+                return fallbackService.Find(DocumentId);
             }
 
             var documents = Documents.Documents;

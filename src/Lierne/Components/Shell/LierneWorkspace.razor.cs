@@ -430,6 +430,29 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         return true;
     }
 
+    private void RefreshDocumentEntries(string? id)
+    {
+        if (id is not null)
+        {
+            if (LierneDockLayoutAdapter.FindDocumentEntry(_entries, id) is { } entry &&
+                FindDocument(id) is { } document)
+            {
+                entry.Document = document;
+            }
+
+            return;
+        }
+
+        // A view or state change does not name a document; a header template can render any of them.
+        foreach (var entry in _entries.Values)
+        {
+            if (entry.Document is { } previous && FindDocument(previous.Id) is { } current)
+            {
+                entry.Document = current;
+            }
+        }
+    }
+
     private bool UpdateActiveDocument()
     {
         var active = Documents.Active;
@@ -984,13 +1007,22 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
                 SyncSelection();
                 Refresh();
             }
-            if ((change & LierneDocumentChange.Workspace) != 0)
+            if ((change & (LierneDocumentChange.Workspace | LierneDocumentChange.Content)) != 0)
             {
                 SaveWorkspace();
             }
 
+            // Content belongs to the document host, which listens for its own content changes. A host
+            // header template may render the payload or the saved state, so it keeps its tab strip.
+            var headerChanged = DocumentHeaderContent is not null &&
+                (change & (LierneDocumentChange.Content | LierneDocumentChange.Dirty)) != 0;
+            if (headerChanged)
+            {
+                RefreshDocumentEntries(tabDocumentId);
+            }
+
             if ((change & (LierneDocumentChange.Structure | LierneDocumentChange.Tabs |
-                           LierneDocumentChange.Selection | LierneDocumentChange.Content)) != 0)
+                           LierneDocumentChange.Selection)) != 0 || headerChanged)
             {
                 StateHasChanged();
             }

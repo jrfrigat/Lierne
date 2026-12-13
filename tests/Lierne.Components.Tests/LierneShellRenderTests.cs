@@ -428,6 +428,120 @@ public sealed class LierneShellRenderTests
     }
 
     [Fact]
+    public async Task ContentUpdatesRenderTheDocumentWithoutRebuildingTheWorkspaceItems()
+    {
+        await using var provider = BuildProvider();
+        var documents = provider.GetRequiredService<ILierneDocumentService>();
+        var document = documents.Open(new("app.document"), payload: "first").Data!;
+        await using var renderer = new InteractiveRenderer(provider);
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartAsync();
+            var workspace = renderer.GetWorkspace();
+            var items = workspace.Items;
+            var layout = workspace.Layout;
+            Assert.Equal("first", renderer.FindComponent<TestDocumentComponent>()!.Context.Document.Payload);
+
+            Assert.True(documents.SetPayload(document.Id, "second").Success);
+
+            Assert.Equal("second", renderer.FindComponent<TestDocumentComponent>()!.Context.Document.Payload);
+            Assert.Same(items, workspace.Items);
+            Assert.Same(layout, workspace.Layout);
+        });
+    }
+
+    [Fact]
+    public async Task RapidContentUpdatesAreWrittenOnceAfterAQuietWindow()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var storage = new WorkspaceStorage();
+        await using var provider = BuildProvider(storage);
+        var documents = provider.GetRequiredService<ILierneDocumentService>();
+        var persistence = provider.GetRequiredService<LierneStatePersistence>();
+        await using var renderer = new InteractiveRenderer(provider);
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartAsync();
+            var document = documents.Open(new("app.document"), payload: "start").Data!;
+            await persistence.FlushAsync(cancellationToken);
+            var baseline = storage.WorkspaceWrites;
+
+            for (var index = 0; index < 6; index++)
+            {
+                Assert.True(documents.SetPayload(document.Id, $"edit {index}").Success);
+                await Task.Delay(20, cancellationToken);
+            }
+
+            Assert.Equal(baseline, storage.WorkspaceWrites);
+
+            await persistence.FlushAsync(cancellationToken);
+            Assert.Equal(baseline + 1, storage.WorkspaceWrites);
+        });
+    }
+
+    [Fact]
+    public async Task MarkSavedDoesNotRenderTheDefaultTabStrip()
+    {
+        await using var provider = BuildProvider();
+        var documents = provider.GetRequiredService<ILierneDocumentService>();
+        var document = documents.Open(new("app.document"), payload: "start").Data!;
+        await using var renderer = new InteractiveRenderer(provider);
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartAsync();
+            Assert.True(documents.SetPayload(document.Id, "edited").Success);
+            await Task.Yield();
+            var batches = renderer.Batches;
+            var version = documents.Documents.Single().Version;
+
+            Assert.True(documents.MarkSaved(document.Id, version).Success);
+            await Task.Yield();
+
+            Assert.False(documents.Documents.Single().Dirty);
+            Assert.Equal(batches, renderer.Batches);
+        });
+    }
+
+    [Fact]
+    public async Task AHostHeaderSeesTheDocumentSavedState()
+    {
+        await using var provider = BuildProvider();
+        var documents = provider.GetRequiredService<ILierneDocumentService>();
+        var document = documents.Open(new("app.document"), payload: "start").Data!;
+        RenderFragment<LierneDocumentHeaderContext> header = context => builder =>
+        {
+            builder.OpenComponent<DirtyHeaderProbe>(0);
+            builder.AddAttribute(1, nameof(DirtyHeaderProbe.Context), context);
+            builder.CloseComponent();
+        };
+        var parameters = new Dictionary<string, object?>
+        {
+            [nameof(LierneShell.DocumentHeaderContent)] = header
+        };
+        await using var renderer = new InteractiveRenderer(provider);
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartShellAsync(parameters);
+            var probe = renderer.FindComponent<DirtyHeaderProbe>();
+            Assert.NotNull(probe);
+            Assert.False(probe!.Context.Document.Dirty);
+
+            Assert.True(documents.SetPayload(document.Id, "edited").Success);
+            probe = renderer.FindComponent<DirtyHeaderProbe>();
+            Assert.True(probe!.Context.Document.Dirty);
+
+            var version = documents.Documents.Single().Version;
+            Assert.True(documents.MarkSaved(document.Id, version).Success);
+            probe = renderer.FindComponent<DirtyHeaderProbe>();
+            Assert.False(probe!.Context.Document.Dirty);
+        });
+    }
+
+    [Fact]
     public async Task SelectingATabSavesOnceAndReselectingItDoesNotSave()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -1078,6 +1192,14 @@ public sealed class LierneShellRenderTests
         }
     }
 
+    public sealed class DirtyHeaderProbe : ComponentBase
+    {
+        [Parameter] public LierneDocumentHeaderContext Context { get; set; }
+
+        protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+            builder.AddContent(0, Context.Document.Dirty ? "dirty-tab" : "saved-tab");
+    }
+
     public sealed class TestDocumentComponent : LierneDocumentComponent
     {
         protected override void BuildRenderTree(RenderTreeBuilder builder)
@@ -1385,10 +1507,14 @@ public sealed class LierneShellRenderTests
                 services.GetRequiredService<Microsoft.JSInterop.IJSRuntime>());
         }
 
-        public Task StartAsync()
+        public Task StartAsync() => StartShellAsync(null);
+
+        public Task StartShellAsync(Dictionary<string, object?>? parameters)
         {
             _shellId = AssignRootComponentId(InstantiateComponent(typeof(LierneShell)));
-            return RenderRootComponentAsync(_shellId, ShellParameters);
+            return RenderRootComponentAsync(
+                _shellId,
+                parameters is null ? ShellParameters : ParameterView.FromDictionary(parameters));
         }
 
         public Task StartWorkspaceAsync(Dictionary<string, object?> parameters)
@@ -1423,6 +1549,8 @@ public sealed class LierneShellRenderTests
         public LierneCommandPalette GetPalette() => Find<LierneCommandPalette>("command palette");
 
         public Flare.Components.FlareSplitPane GetSplitPane() => Find<Flare.Components.FlareSplitPane>("split pane");
+
+        public T? FindComponent<T>() where T : class, IComponent => FindIn<T>(_shellId);
 
         private T Find<T>(string name) where T : class, IComponent =>
             FindIn<T>(_shellId) ?? throw new InvalidOperationException($"The shell did not render a {name}.");

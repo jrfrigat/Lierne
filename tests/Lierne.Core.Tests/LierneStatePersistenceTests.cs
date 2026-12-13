@@ -145,6 +145,30 @@ public sealed class LierneStatePersistenceTests
     }
 
     [Fact]
+    public async Task PayloadSerializationIsReusedUntilTheDocumentVersionChanges()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        var storage = new MemoryStorage();
+        var payloadWrites = 0;
+        using var app = BuildProvider(storage, 1, payloadWritten: () => payloadWrites++);
+        using var scope = app.CreateScope();
+        var provider = scope.ServiceProvider;
+        var persistence = provider.GetRequiredService<LierneStatePersistence>();
+        await persistence.RestoreWorkspaceAsync(cancellation);
+        var documents = provider.GetRequiredService<ILierneDocumentService>();
+        var note = documents.Open(Note, TestDescriptors.Key("note"), "original").Data!;
+
+        await persistence.SaveWorkspaceAsync(new LierneWorkspaceLayout(), cancellation);
+        Assert.Equal(1, payloadWrites);
+        await persistence.SaveWorkspaceAsync(new LierneWorkspaceLayout(), cancellation);
+        Assert.Equal(1, payloadWrites);
+
+        Assert.True(documents.SetPayload(note.Id, "updated").Success);
+        await persistence.SaveWorkspaceAsync(new LierneWorkspaceLayout(), cancellation);
+        Assert.Equal(2, payloadWrites);
+    }
+
+    [Fact]
     public async Task MigratesLegacyPreferencesAndRetainsOverridesFromMissingPlugins()
     {
         var cancellation = TestContext.Current.CancellationToken;
@@ -213,7 +237,10 @@ public sealed class LierneStatePersistenceTests
     }
 
     private static ServiceProvider BuildProvider(
-        ILierneStateStorage storage, int payloadVersion, LierneStateMigration? migration = null)
+        ILierneStateStorage storage,
+        int payloadVersion,
+        LierneStateMigration? migration = null,
+        Action? payloadWritten = null)
     {
         var services = new ServiceCollection().AddSingleton(storage);
         if (migration is not null)
@@ -243,7 +270,11 @@ public sealed class LierneStatePersistenceTests
                 DefaultView: NoteView)
             {
                 StateCodec = new LierneDocumentStateCodec(payloadVersion,
-                    payload => JsonSerializer.SerializeToElement(payload),
+                    payload =>
+                    {
+                        payloadWritten?.Invoke();
+                        return JsonSerializer.SerializeToElement(payload);
+                    },
                     (version, payload) => version == payloadVersion ? payload.GetString() : $"from-v{version}:{payload.GetString()}")
             });
         })));

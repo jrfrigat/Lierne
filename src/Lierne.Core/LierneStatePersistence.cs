@@ -17,6 +17,7 @@ public sealed class LierneStatePersistence(
     IEnumerable<LierneStateMigration>? migrations = null)
 {
     private const int Version = 1;
+    private const int WorkspaceSaveDelayMilliseconds = 250;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() }
@@ -24,6 +25,8 @@ public sealed class LierneStatePersistence(
 
     private readonly SemaphoreSlim _writes = new(1);
     private readonly Lock _workspaceQueue = new();
+    private readonly Lock _payloadCacheLock = new();
+    private readonly Dictionary<string, CachedPayload> _payloadCache = new(StringComparer.Ordinal);
     private readonly Dictionary<DocumentTypeId, DocumentDescriptor> _persistentTypes =
         catalog.Documents.Where(type => type.Persistent).ToDictionary(type => type.Id);
     private readonly IReadOnlyDictionary<DocumentTypeId, IReadOnlyDictionary<DocumentViewId, DocumentViewDescriptor>>
@@ -43,6 +46,8 @@ public sealed class LierneStatePersistence(
                     catalog.ViewsFor(group.Key)));
     private WorkspaceSave? _pendingWorkspace;
     private Task? _workspaceWrites;
+    private TaskCompletionSource<bool>? _workspaceFlush;
+    private long _workspaceRevision;
     private bool _preferencesLoaded;
     private bool _workspaceLoaded;
     private LierneWorkspaceLayout? _layout;
@@ -177,53 +182,98 @@ public sealed class LierneStatePersistence(
         lock (_workspaceQueue)
         {
             _pendingWorkspace = new WorkspaceSave(getLayout, reportError);
+            _workspaceRevision++;
             _workspaceWrites ??= WritePendingWorkspacesAsync();
         }
     }
 
     private async Task WritePendingWorkspacesAsync()
     {
-        // Combine changes from the same renderer dispatch before taking the first snapshot.
+        // Combine changes from the same renderer dispatch before measuring the quiet window.
         await Task.Yield();
         while (true)
         {
+            long revision;
+            Task? flush;
             lock (_workspaceQueue)
             {
                 if (_pendingWorkspace is null)
                 {
                     _workspaceWrites = null;
+                    _workspaceFlush?.TrySetResult(true);
+                    _workspaceFlush = null;
                     return;
+                }
+
+                revision = _workspaceRevision;
+                flush = _workspaceFlush?.Task;
+            }
+
+            // A document that keeps changing would otherwise capture and serialize the whole
+            // workspace once per dispatcher turn. Wait for a quiet period instead, unless the host
+            // asked to flush.
+            if (flush is null || !flush.IsCompleted)
+            {
+                var quiet = Task.Delay(WorkspaceSaveDelayMilliseconds);
+                Task completed;
+                if (flush is null)
+                {
+                    await quiet;
+                    completed = quiet;
+                }
+                else
+                {
+                    completed = await Task.WhenAny(quiet, flush);
+                }
+
+                if (ReferenceEquals(completed, quiet))
+                {
+                    lock (_workspaceQueue)
+                    {
+                        if (_workspaceRevision != revision)
+                        {
+                            continue;
+                        }
+                    }
                 }
             }
 
-            await _writes.WaitAsync();
-            WorkspaceSave request;
-            lock (_workspaceQueue)
-            {
-                // Only this worker takes requests, so one is still pending after acquiring storage.
-                request = _pendingWorkspace!.Value;
-                _pendingWorkspace = null;
-            }
-
+            WorkspaceSave? request = null;
             Exception? failure = null;
             try
             {
-                var snapshot = CaptureWorkspace(request.GetLayout());
-                var text = JsonSerializer.Serialize(snapshot, Json);
-                await storage!.WriteAsync(LierneStateSection.Workspace, text);
-                MarkSaved(snapshot);
+                await _writes.WaitAsync();
+                try
+                {
+                    lock (_workspaceQueue)
+                    {
+                        // Only this worker takes requests, so one is still pending after acquiring
+                        // storage; changes queued while writing stay pending for the next pass.
+                        request = _pendingWorkspace;
+                        _pendingWorkspace = null;
+                    }
+
+                    if (request is { } pending)
+                    {
+                        var snapshot = CaptureWorkspace(pending.GetLayout());
+                        var text = JsonSerializer.Serialize(snapshot, Json);
+                        await storage!.WriteAsync(LierneStateSection.Workspace, text);
+                        MarkSaved(snapshot);
+                    }
+                }
+                finally
+                {
+                    _writes.Release();
+                }
             }
             catch (Exception exception)
             {
                 failure = exception;
             }
-            finally
+
+            if (failure is not null && request is { } failed)
             {
-                _writes.Release();
-            }
-            if (failure is not null)
-            {
-                request.ReportError(failure);
+                failed.ReportError(failure);
             }
         }
     }
@@ -231,12 +281,24 @@ public sealed class LierneStatePersistence(
     /// <summary>Waits for the writes currently queued by this scope.</summary>
     public async Task FlushAsync(CancellationToken cancellationToken = default)
     {
+        Task? flushWait = null;
         Task? workspaceWrites;
         lock (_workspaceQueue)
         {
             workspaceWrites = _workspaceWrites;
+            if (workspaceWrites is not null && _pendingWorkspace is not null)
+            {
+                _workspaceFlush ??= new TaskCompletionSource<bool>(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+                flushWait = _workspaceFlush.Task;
+            }
         }
-        if (workspaceWrites is not null)
+
+        if (flushWait is not null)
+        {
+            await flushWait.WaitAsync(cancellationToken);
+        }
+        else if (workspaceWrites is not null)
         {
             await workspaceWrites.WaitAsync(cancellationToken);
         }
@@ -321,7 +383,7 @@ public sealed class LierneStatePersistence(
             savedDocuments.Add(new DocumentState(
                 document.Id, document.TypeId.Value, document.Title.Namespace, document.Title.Name,
                 document.Location, document.IconKey, document.IconColor, type.StateCodec?.Version ?? 0,
-                type.StateCodec?.Write(document.Payload), document.Key?.Value, document.Version,
+                PayloadJson(document, type), document.Key?.Value, document.Version,
                 document.SelectedView?.Value, document.Preview, document.Pinned,
                 viewStates.Count == 0 ? null : viewStates,
                 groupSelectedViews.Count == 0 ? null : groupSelectedViews,
@@ -329,6 +391,7 @@ public sealed class LierneStatePersistence(
             ids.Add(document.Id);
         }
 
+        PrunePayloadCache(ids);
         var selection = new Dictionary<LierneDockLocation, string?>(layout.Documents.Count);
         foreach (var (location, id) in layout.Documents)
         {
@@ -345,6 +408,57 @@ public sealed class LierneStatePersistence(
             active is not null && ids.Contains(active) ? active : null,
             tools.ToolWindows.ToDictionary(tool => tool.Id.Value, tool => tool.Visible, StringComparer.Ordinal),
             layout with { Documents = selection });
+    }
+
+    // A capture happens on every accepted layout change and on every debounced content save. The
+    // payload only changes when the document version changes, so reuse its JSON instead of asking
+    // the codec to rewrite a payload almost every time.
+    private JsonElement? PayloadJson(LierneDocumentInstance document, DocumentDescriptor type)
+    {
+        if (type.StateCodec is not { } codec)
+        {
+            return null;
+        }
+
+        lock (_payloadCacheLock)
+        {
+            if (_payloadCache.TryGetValue(document.Id, out var cached) && cached.Version == document.Version)
+            {
+                return cached.Payload;
+            }
+
+            var payload = codec.Write(document.Payload);
+            _payloadCache[document.Id] = new CachedPayload(document.Version, payload);
+            return payload;
+        }
+    }
+
+    private void PrunePayloadCache(HashSet<string> savedIds)
+    {
+        lock (_payloadCacheLock)
+        {
+            if (_payloadCache.Count == 0)
+            {
+                return;
+            }
+
+            List<string>? stale = null;
+            foreach (var id in _payloadCache.Keys)
+            {
+                if (!savedIds.Contains(id))
+                {
+                    (stale ??= []).Add(id);
+                }
+            }
+
+            if (stale is not null)
+            {
+                foreach (var id in stale)
+                {
+                    _payloadCache.Remove(id);
+                }
+            }
+        }
     }
 
     private List<LierneDocumentInstance> ReadDocuments(IReadOnlyList<DocumentState> saved)
@@ -579,6 +693,8 @@ public sealed class LierneStatePersistence(
         IReadOnlyDictionary<string, double>? SplitFractions = null);
 
     private sealed record DocumentViewState(string View, int Version, JsonElement? State);
+
+    private sealed record CachedPayload(long Version, JsonElement Payload);
 
     private readonly record struct WorkspaceSave(Func<LierneWorkspaceLayout> GetLayout, Action<Exception> ReportError);
 }
