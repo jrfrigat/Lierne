@@ -21,7 +21,7 @@ public sealed class LierneCommandService : ILierneCommandService, ICommandPresen
     private IPanelService? _panels;
     private ILierneShortcutService? _shortcuts;
     private long _updateSequence;
-    private bool _watching;
+    private int _watching;
     private bool _shortcutIndexDirty = true;
     private bool _refreshScheduled;
     private bool _refreshAgain;
@@ -356,12 +356,12 @@ public sealed class LierneCommandService : ILierneCommandService, ICommandPresen
 
     private void EnsureWatching()
     {
-        if (_watching || _disposed)
+        if (Volatile.Read(ref _watching) != 0 || _disposed ||
+            Interlocked.Exchange(ref _watching, 1) != 0)
         {
             return;
         }
 
-        _watching = true;
         _context.Changed += OnSourceChanged;
         _documents = _services.GetService<ILierneDocumentService>();
         if (_documents is not null)
@@ -539,7 +539,7 @@ public sealed class LierneCommandService : ILierneCommandService, ICommandPresen
         }
 
         _disposed = true;
-        if (!_watching)
+        if (Volatile.Read(ref _watching) == 0)
         {
             return;
         }
