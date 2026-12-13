@@ -1,0 +1,23 @@
+@namespace Lierne
+@using Flare.Components
+@using Microsoft.Extensions.Logging
+@inherits ErrorBoundaryBase
+@inject ILierneLocalizer Localizer
+@inject ILogger<LierneViewErrorBoundary> Logger
+
+@if (CurrentException is null)
+{
+    @ChildContent
+}
+else
+{
+    <FlareEmptyState Title="@Localizer.Get(ErrorTitle)"
+                     Description="@Localizer.Get(ErrorDescription)"
+                     role="alert">
+        <ActionContent>
+            <FlareButton Variant="ButtonVariant.Outlined" Size="FlareSize.Sm" OnClick="Recover">
+                @Localizer.Get(RetryLabel)
+            </FlareButton>
+        </ActionContent>
+    </FlareEmptyState>
+}

@@ -16,8 +16,10 @@
         if (descriptor is { OwnsViews: true } owner)
         {
             <FlareStack Height="100%" MinHeight="0" MinWidth="0" StretchItems>
-                <DynamicComponent Type="@owner.Component"
-                                  Parameters="@DocumentParameters(document)" />
+                <LierneViewErrorBoundary>
+                    <DynamicComponent Type="@owner.Component"
+                                      Parameters="@DocumentParameters(document)" />
+                </LierneViewErrorBoundary>
             </FlareStack>
         }
         else if (descriptor?.ViewLayout is not null &&
@@ -44,8 +46,10 @@
                                 }
                             </LeadingIcon>
                             <ChildContent>
-                                <DynamicComponent Type="@view.Component"
-                                                  Parameters="@ViewParameters(document, view)" />
+                                <LierneViewErrorBoundary>
+                                    <DynamicComponent Type="@view.Component"
+                                                      Parameters="@ViewParameters(document, view)" />
+                                </LierneViewErrorBoundary>
                             </ChildContent>
                         </FlareTab>
                     }
@@ -56,8 +60,10 @@
     else if (descriptor is { } plain)
     {
         <FlareStack Height="100%" MinHeight="0" MinWidth="0" StretchItems>
-            <DynamicComponent Type="@plain.Component"
-                              Parameters="@DocumentParameters(document)" />
+            <LierneViewErrorBoundary>
+                <DynamicComponent Type="@plain.Component"
+                                  Parameters="@DocumentParameters(document)" />
+            </LierneViewErrorBoundary>
         </FlareStack>
     }
 }
