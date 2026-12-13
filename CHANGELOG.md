@@ -2,6 +2,16 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.5.3
+
+### Changed
+
+- Lierne now requires Flare 0.69.0 or later. Update any Flare packages pinned to earlier versions in the host. The update adds the shared size context and one height ladder across controls, size steps and row states for `FlareTable` and `FlareDataGrid`, and themeable DataGrid row and header heights; it moves the bundled themes' palette-facing colours into palettes, so a host palette now recolours dialogs, app bars, cards, alerts, tabs and selected rows without a manual override; it makes the default tab themeable through `TabsTokens.TabRadius`, `TabsTokens.ActiveBg` and the indicator tokens, adds the `TabsVariant.TextIndicator` rail tab, built-in `FlareCaptionButton` glyphs, a splitter grip hover colour and resizable unpinned side and bottom dock panels; and it fixes a hidden dock tab strip offsetting its body, the hover state of an open menu activator, a DataGrid filter popup that disappeared when resized, and a spurious scrollbar from checkbox and radio state halos. `PageHeaderTokens.EyebrowTextTransform` is now optional, and the DataGrid row and header height tokens default to `auto`, so a theme that sets neither keeps its previous look.
+
+### Fixed
+
+- The host tab close action is sized from `--flare-tabs-close-size` and `--flare-tabs-close-icon-size`, so it matches Flare's own tab close control instead of keeping the default `Xs` icon-button box.
+
 ## 0.5.2
 
 ### Changed
