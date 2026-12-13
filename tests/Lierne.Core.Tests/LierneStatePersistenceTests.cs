@@ -169,6 +169,27 @@ public sealed class LierneStatePersistenceTests
     }
 
     [Fact]
+    public async Task SavingUnchangedPreferencesWritesOnce()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        var storage = new MemoryStorage();
+        using var app = BuildProvider(storage, 1);
+        using var scope = app.CreateScope();
+        var provider = scope.ServiceProvider;
+        var persistence = provider.GetRequiredService<LierneStatePersistence>();
+        await persistence.RestorePreferencesAsync(cancellation);
+
+        await persistence.SavePreferencesAsync(cancellation);
+        Assert.Equal(1, storage.Writes(LierneStateSection.Preferences));
+        await persistence.SavePreferencesAsync(cancellation);
+        Assert.Equal(1, storage.Writes(LierneStateSection.Preferences));
+
+        Assert.True(provider.GetRequiredService<ISettingsStore>().Set(Number, 7).Success);
+        await persistence.SavePreferencesAsync(cancellation);
+        Assert.Equal(2, storage.Writes(LierneStateSection.Preferences));
+    }
+
+    [Fact]
     public async Task MigratesLegacyPreferencesAndRetainsOverridesFromMissingPlugins()
     {
         var cancellation = TestContext.Current.CancellationToken;
@@ -284,6 +305,9 @@ public sealed class LierneStatePersistenceTests
     private sealed class MemoryStorage : ILierneStateStorage
     {
         private readonly Dictionary<LierneStateSection, string> _snapshots = [];
+        private readonly Dictionary<LierneStateSection, int> _writes = [];
+
+        public int Writes(LierneStateSection section) => _writes.GetValueOrDefault(section);
 
         public ValueTask<string?> ReadAsync(LierneStateSection section, CancellationToken cancellationToken = default) =>
             ValueTask.FromResult(_snapshots.GetValueOrDefault(section));
@@ -291,6 +315,7 @@ public sealed class LierneStatePersistenceTests
         public ValueTask WriteAsync(LierneStateSection section, string json, CancellationToken cancellationToken = default)
         {
             _snapshots[section] = json;
+            _writes[section] = _writes.GetValueOrDefault(section) + 1;
             return ValueTask.CompletedTask;
         }
     }

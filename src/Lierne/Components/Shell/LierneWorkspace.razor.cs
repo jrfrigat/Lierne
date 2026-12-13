@@ -1163,7 +1163,15 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     {
         if (_workspaceReady && !_disposed && _persistence is { } persistence)
         {
-            _ = RunStateOperationAsync(() => persistence.SavePreferencesAsync(), "stateSaveFailed");
+            persistence.QueuePreferencesSave(OnPreferencesSaveError);
+        }
+    }
+
+    private void OnPreferencesSaveError(Exception exception)
+    {
+        if (exception is not JSDisconnectedException)
+        {
+            ReportStateError("stateSaveFailed", exception);
         }
     }
 

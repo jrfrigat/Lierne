@@ -9,18 +9,9 @@
 @inject IEnumerable<ILierneCommandSettingsSource> Sources
 
 @{
-    var commands = ReadCommands();
     var searchLabel = Text("commandsSearch");
-    var assigned = commands.Where(command => !string.IsNullOrWhiteSpace(command.Shortcut)).ToArray();
-    var query = _search.Trim();
-    var groups = commands.Where(command => Matches(command, query))
-        .GroupBy(command => command.Category)
-        .OrderBy(group => group.Key, StringComparer.CurrentCultureIgnoreCase)
-        .ToArray();
-    var conflicts = assigned.GroupBy(command => command.Shortcut, StringComparer.OrdinalIgnoreCase)
-        .Where(group => group.Count() > 1)
-        .Select(group => group.Key)
-        .ToArray();
+    var visible = VisibleCommands(_search.Trim());
+    var conflicts = Conflicts;
 }
 
 <FlareStack Gap="FlareSpacing.Small">
@@ -37,14 +28,12 @@
             @string.Format(Text("shortcutConflict"), string.Join(", ", conflicts))
         </FlareText>
     }
-    @if (groups.Length == 0)
+    @if (visible.Length == 0)
     {
         <FlareText Typo="TypographyScale.BodySmall" role="status">@Text("commandsNoMatches")</FlareText>
     }
     else
     {
-        var visible = groups.SelectMany(group => group.OrderBy(command => command.Title, StringComparer.CurrentCultureIgnoreCase)
-            .ThenBy(command => command.Id.Value, StringComparer.Ordinal)).ToArray();
         <FlareTable TItem="LierneCommandSetting" Items="@visible" GroupBy="command => command.Category"
                     ColSpan="3" Dense>
             <HeaderContent>
@@ -67,7 +56,7 @@
                         }
                         else
                         {
-                            <LierneCommandShortcutEditor Command="command" AssignedShortcuts="@AssignedFor(command, assigned)"
+                            <LierneCommandShortcutEditor Command="command" AssignedShortcuts="@AssignedShortcutsFor(command)"
                                                          ValueChanged="value => UpdateAsync(command, value)" />
                         }
                     </td>
@@ -80,6 +69,12 @@
 @code {
     private string? _error;
     private string _search = string.Empty;
+    private LierneCommandSetting[]? _commands;
+    private HashSet<string>? _assignedShortcuts;
+    private Dictionary<string, int>? _shortcutCounts;
+    private string[]? _conflicts;
+    private string? _visibleQuery;
+    private LierneCommandSetting[]? _visible;
 
     /// <inheritdoc />
     protected override void OnInitialized()
@@ -101,6 +96,82 @@
         {
             source.Changed -= OnChanged;
         }
+    }
+
+    private LierneCommandSetting[] AllCommands => _commands ??= ReadCommandsAndIndex();
+
+    private string[] Conflicts => _conflicts ?? [];
+
+    private LierneCommandSetting[] ReadCommandsAndIndex()
+    {
+        var commands = ReadCommands();
+        var assigned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var command in commands)
+        {
+            var shortcut = command.Shortcut;
+            if (string.IsNullOrWhiteSpace(shortcut))
+            {
+                continue;
+            }
+
+            assigned.Add(shortcut);
+            counts[shortcut] = counts.GetValueOrDefault(shortcut) + 1;
+        }
+
+        _assignedShortcuts = assigned;
+        _shortcutCounts = counts;
+        _conflicts = counts.Where(pair => pair.Value > 1).Select(pair => pair.Key).ToArray();
+        return commands;
+    }
+
+    private LierneCommandSetting[] VisibleCommands(string query)
+    {
+        if (_visible is not null && string.Equals(_visibleQuery, query, StringComparison.Ordinal))
+        {
+            return _visible;
+        }
+
+        _visible = AllCommands.Where(command => Matches(command, query))
+            .OrderBy(command => command.Category, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(command => command.Title, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(command => command.Id.Value, StringComparer.Ordinal)
+            .ToArray();
+        _visibleQuery = query;
+        return _visible;
+    }
+
+    private IEnumerable<string> AssignedShortcutsFor(LierneCommandSetting command)
+    {
+        var assigned = _assignedShortcuts ?? [];
+        var counts = _shortcutCounts ?? [];
+        var ownCount = command.Shortcut is { } own ? counts.GetValueOrDefault(own) : 0;
+        return new OtherShortcuts(assigned, command.Shortcut, ownCount);
+    }
+
+    private sealed class OtherShortcuts(
+        IReadOnlySet<string> shortcuts,
+        string? own,
+        int ownCount) : IEnumerable<string>
+    {
+        public IEnumerator<string> GetEnumerator()
+        {
+            var skipOwn = own is not null && ownCount <= 1;
+            var skipped = false;
+            foreach (var shortcut in shortcuts)
+            {
+                if (skipOwn && !skipped &&
+                    string.Equals(shortcut, own, StringComparison.OrdinalIgnoreCase))
+                {
+                    skipped = true;
+                    continue;
+                }
+
+                yield return shortcut;
+            }
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     private LierneCommandSetting[] ReadCommands()
@@ -162,9 +233,6 @@
         }
     }
 
-    private static IEnumerable<string> AssignedFor(LierneCommandSetting command, LierneCommandSetting[] assigned) =>
-        assigned.Where(candidate => candidate.Id != command.Id).Select(candidate => candidate.Shortcut!);
-
     private static bool Matches(LierneCommandSetting command, string query) =>
         query.Length == 0 ||
         command.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
@@ -176,5 +244,14 @@
 
     private string Text(string key) => Localizer.Get(LierneHostPlugin.Key(key));
 
-    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+    private void OnChanged() => _ = InvokeAsync(() =>
+    {
+        _commands = null;
+        _assignedShortcuts = null;
+        _shortcutCounts = null;
+        _conflicts = null;
+        _visible = null;
+        _visibleQuery = null;
+        StateHasChanged();
+    });
 }

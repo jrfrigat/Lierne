@@ -43,6 +43,11 @@ public sealed class LierneSettingsStore : ISettingsStore
             return LierneResult.Fail("lattice.settings.invalid_value", error);
         }
 
+        if (_values.TryGetValue(key, out var current) && Equals(current, value))
+        {
+            return LierneResult.Ok;
+        }
+
         _values[key] = value;
         Changed?.Invoke(key);
         return LierneResult.Ok;

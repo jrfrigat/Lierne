@@ -18,6 +18,7 @@ public sealed class LierneStatePersistence(
 {
     private const int Version = 1;
     private const int WorkspaceSaveDelayMilliseconds = 250;
+    private const int PreferencesSaveDelayMilliseconds = 250;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() }
@@ -25,6 +26,7 @@ public sealed class LierneStatePersistence(
 
     private readonly SemaphoreSlim _writes = new(1);
     private readonly Lock _workspaceQueue = new();
+    private readonly Lock _preferencesQueue = new();
     private readonly Lock _payloadCacheLock = new();
     private readonly Dictionary<string, CachedPayload> _payloadCache = new(StringComparer.Ordinal);
     private readonly Dictionary<DocumentTypeId, DocumentDescriptor> _persistentTypes =
@@ -48,6 +50,12 @@ public sealed class LierneStatePersistence(
     private Task? _workspaceWrites;
     private TaskCompletionSource<bool>? _workspaceFlush;
     private long _workspaceRevision;
+    private Task? _preferencesWrites;
+    private TaskCompletionSource<bool>? _preferencesFlush;
+    private long _preferencesRevision;
+    private bool _preferencesPending;
+    private Action<Exception>? _preferencesError;
+    private string? _lastPreferencesText;
     private bool _preferencesLoaded;
     private bool _workspaceLoaded;
     private LierneWorkspaceLayout? _layout;
@@ -137,13 +145,29 @@ public sealed class LierneStatePersistence(
     }
 
     /// <summary>Enqueues the current preference overrides for storage after a successful load.</summary>
-    public Task SavePreferencesAsync(CancellationToken cancellationToken = default)
+    public Task SavePreferencesAsync(CancellationToken cancellationToken = default) =>
+        _preferencesLoaded ? WritePreferencesAsync(cancellationToken) : Task.CompletedTask;
+
+    /// <summary>Queues the current preferences for storage after a quiet period.</summary>
+    /// <param name="reportError">Receives a write failure.</param>
+    internal void QueuePreferencesSave(Action<Exception> reportError)
     {
         if (!_preferencesLoaded)
         {
-            return Task.CompletedTask;
+            return;
         }
 
+        lock (_preferencesQueue)
+        {
+            _preferencesPending = true;
+            _preferencesError = reportError;
+            _preferencesRevision++;
+            _preferencesWrites ??= WritePendingPreferencesAsync();
+        }
+    }
+
+    private PreferencesState CapturePreferences()
+    {
         // Keep keys contributed by plugins that are absent in this installation.
         var known = catalog.Settings.Select(setting => setting.Key.Value).ToHashSet(StringComparer.Ordinal);
         var values = _storedPreferences?.Settings?.Where(pair => !known.Contains(pair.Key))
@@ -168,7 +192,106 @@ public sealed class LierneStatePersistence(
             }
         }
 
-        return WriteAsync(LierneStateSection.Preferences, new PreferencesState(Version, values, overrides), cancellationToken);
+        return new PreferencesState(Version, values, overrides);
+    }
+
+    private async Task WritePreferencesAsync(CancellationToken cancellationToken)
+    {
+        await _writes.WaitAsync(cancellationToken);
+        try
+        {
+            var text = JsonSerializer.Serialize(CapturePreferences(), Json);
+            if (string.Equals(_lastPreferencesText, text, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            await storage!.WriteAsync(LierneStateSection.Preferences, text, cancellationToken);
+            _lastPreferencesText = text;
+        }
+        finally
+        {
+            _writes.Release();
+        }
+    }
+
+    private async Task WritePendingPreferencesAsync()
+    {
+        // Combine changes from the same renderer dispatch before measuring the quiet window.
+        await Task.Yield();
+        while (true)
+        {
+            long revision;
+            Task? flush;
+            lock (_preferencesQueue)
+            {
+                if (!_preferencesPending)
+                {
+                    _preferencesWrites = null;
+                    _preferencesFlush?.TrySetResult(true);
+                    _preferencesFlush = null;
+                    return;
+                }
+
+                revision = _preferencesRevision;
+                flush = _preferencesFlush?.Task;
+            }
+
+            if (flush is null || !flush.IsCompleted)
+            {
+                var quiet = Task.Delay(PreferencesSaveDelayMilliseconds);
+                Task completed;
+                if (flush is null)
+                {
+                    await quiet;
+                    completed = quiet;
+                }
+                else
+                {
+                    completed = await Task.WhenAny(quiet, flush);
+                }
+
+                if (ReferenceEquals(completed, quiet))
+                {
+                    lock (_preferencesQueue)
+                    {
+                        if (_preferencesRevision != revision)
+                        {
+                            continue;
+                        }
+                    }
+                }
+            }
+
+            Exception? failure = null;
+            try
+            {
+                await WritePreferencesAsync(CancellationToken.None);
+            }
+            catch (Exception exception)
+            {
+                failure = exception;
+            }
+
+            Action<Exception>? report = null;
+            lock (_preferencesQueue)
+            {
+                if (_preferencesRevision == revision)
+                {
+                    _preferencesPending = false;
+                }
+
+                if (failure is not null)
+                {
+                    report = _preferencesError;
+                }
+            }
+
+            if (failure is not null)
+            {
+                report?.Invoke(failure);
+            }
+        }
     }
 
     /// <summary>Enqueues open persistent documents, tools, and the host layout after a successful load.</summary>
@@ -307,6 +430,19 @@ public sealed class LierneStatePersistence(
             }
         }
 
+        Task? preferencesFlush = null;
+        Task? preferencesWrites;
+        lock (_preferencesQueue)
+        {
+            preferencesWrites = _preferencesWrites;
+            if (preferencesWrites is not null && _preferencesPending)
+            {
+                _preferencesFlush ??= new TaskCompletionSource<bool>(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+                preferencesFlush = _preferencesFlush.Task;
+            }
+        }
+
         if (flushWait is not null)
         {
             await flushWait.WaitAsync(cancellationToken);
@@ -314,6 +450,15 @@ public sealed class LierneStatePersistence(
         else if (workspaceWrites is not null)
         {
             await workspaceWrites.WaitAsync(cancellationToken);
+        }
+
+        if (preferencesFlush is not null)
+        {
+            await preferencesFlush.WaitAsync(cancellationToken);
+        }
+        else if (preferencesWrites is not null)
+        {
+            await preferencesWrites.WaitAsync(cancellationToken);
         }
 
         await _writes.WaitAsync(cancellationToken);
@@ -677,10 +822,10 @@ public sealed class LierneStatePersistence(
 
     private async Task WriteAsync<T>(LierneStateSection section, T snapshot, CancellationToken cancellationToken)
     {
-        var text = JsonSerializer.Serialize(snapshot, Json);
         await _writes.WaitAsync(cancellationToken);
         try
         {
+            var text = JsonSerializer.Serialize(snapshot, Json);
             await storage!.WriteAsync(section, text, cancellationToken);
         }
         finally

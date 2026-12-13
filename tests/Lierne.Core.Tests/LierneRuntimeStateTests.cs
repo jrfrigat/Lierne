@@ -184,6 +184,9 @@ public sealed class LierneRuntimeStateTests
         Assert.Equal(1, changes);
         Assert.Equal(45, settings.GetValue(timeout));
 
+        Assert.True(settings.Set(timeout, 45).Success);
+        Assert.Equal(1, changes);
+
         Assert.Equal(
             "lattice.settings.invalid_value",
             settings.Set(timeout, 0).ErrorCode);

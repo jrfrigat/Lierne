@@ -482,6 +482,60 @@ public sealed class LierneShellRenderTests
     }
 
     [Fact]
+    public async Task RapidSettingChangesAreWrittenOnce()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var storage = new WorkspaceStorage();
+        await using var provider = BuildProvider(storage);
+        var settings = provider.GetRequiredService<ISettingsStore>();
+        var persistence = provider.GetRequiredService<LierneStatePersistence>();
+        var timeout = new SettingsKey("app.timeout");
+        await using var renderer = new InteractiveRenderer(provider);
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartAsync();
+            await persistence.FlushAsync(cancellationToken);
+            var baseline = storage.PreferencesWrites;
+
+            for (var index = 0; index < 6; index++)
+            {
+                Assert.True(settings.Set(timeout, 10 + index).Success);
+                await Task.Delay(20, cancellationToken);
+            }
+
+            Assert.Equal(baseline, storage.PreferencesWrites);
+            await persistence.FlushAsync(cancellationToken);
+            Assert.Equal(baseline + 1, storage.PreferencesWrites);
+        });
+    }
+
+    [Fact]
+    public async Task AnImportSaveAndTheQueuedPreferenceSaveWriteOnce()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var storage = new WorkspaceStorage();
+        await using var provider = BuildProvider(storage);
+        var shortcuts = provider.GetRequiredService<ILierneShortcutService>();
+        var persistence = provider.GetRequiredService<LierneStatePersistence>();
+        await using var renderer = new InteractiveRenderer(provider);
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartAsync();
+            await persistence.FlushAsync(cancellationToken);
+            var baseline = storage.PreferencesWrites;
+
+            Assert.True(shortcuts.ApplyOverrides(
+                new Dictionary<string, string> { ["app.run"] = "Ctrl+U" }).Success);
+            await persistence.SavePreferencesAsync(cancellationToken);
+            await persistence.FlushAsync(cancellationToken);
+
+            Assert.Equal(baseline + 1, storage.PreferencesWrites);
+        });
+    }
+
+    [Fact]
     public async Task MarkSavedDoesNotRenderTheDefaultTabStrip()
     {
         await using var provider = BuildProvider();
@@ -1908,12 +1962,19 @@ public sealed class LierneShellRenderTests
     private sealed class WorkspaceStorage(bool blockFirstWrite = false) : ILierneStateStorage
     {
         private string? _workspace;
+        private string? _preferences;
         public int WorkspaceWrites { get; private set; }
+        public int PreferencesWrites { get; private set; }
         public TaskCompletionSource FirstWriteStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource FirstWriteCompletion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public ValueTask<string?> ReadAsync(LierneStateSection section, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(section == LierneStateSection.Workspace ? _workspace : null);
+            ValueTask.FromResult(section switch
+            {
+                LierneStateSection.Workspace => _workspace,
+                LierneStateSection.Preferences => _preferences,
+                _ => null
+            });
 
         public async ValueTask WriteAsync(LierneStateSection section, string json, CancellationToken cancellationToken)
         {
@@ -1925,6 +1986,11 @@ public sealed class LierneShellRenderTests
                     await FirstWriteCompletion.Task.WaitAsync(cancellationToken);
                 }
                 _workspace = json;
+            }
+            else if (section == LierneStateSection.Preferences)
+            {
+                PreferencesWrites++;
+                _preferences = json;
             }
         }
     }
