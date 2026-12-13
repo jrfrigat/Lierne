@@ -126,6 +126,74 @@ public sealed class LierneShellRenderTests
     }
 
     [Fact]
+    public async Task DockInputsStayStableWhenOnlyPanelMetadataChanges()
+    {
+        await using var provider = BuildProvider();
+        var documents = provider.GetRequiredService<ILierneDocumentService>();
+        documents.Open(new DocumentTypeId("app.document"));
+        var panels = provider.GetRequiredService<IPanelService>();
+        await using var renderer = new InteractiveRenderer(provider);
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartWorkspaceAsync(new Dictionary<string, object?>
+            {
+                [nameof(LierneWorkspace.EnableSidePanels)] = true,
+                [nameof(LierneWorkspace.EnableBottomPanel)] = true
+            });
+            var workspace = renderer.GetRootWorkspace();
+            var dock = renderer.GetDockWorkspace();
+            var items = dock.Items;
+            var layout = dock.Layout;
+            var start = dock.StartPanel;
+            var end = dock.EndPanel;
+            var bottom = dock.BottomPanel;
+            var builds = workspace.ModelBuilds;
+
+            Assert.True(panels.SetPinned(new ToolWindowId("app.explorer"), false).Success);
+
+            Assert.True(workspace.ModelBuilds > builds);
+            Assert.Same(items, dock.Items);
+            Assert.Same(layout, dock.Layout);
+            Assert.Same(start, dock.StartPanel);
+            Assert.Same(end, dock.EndPanel);
+            Assert.Same(bottom, dock.BottomPanel);
+        });
+    }
+
+    [Fact]
+    public async Task DockInputsChangeWhenTheSidePanelStateChanges()
+    {
+        await using var provider = BuildProvider();
+        var documents = provider.GetRequiredService<ILierneDocumentService>();
+        documents.Open(new DocumentTypeId("app.document"));
+        var sidePanels = provider.GetRequiredService<LierneSidePanelService>();
+        var tools = provider.GetRequiredService<ILierneToolWindowService>();
+        await using var renderer = new InteractiveRenderer(provider);
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartWorkspaceAsync(new Dictionary<string, object?>
+            {
+                [nameof(LierneWorkspace.EnableSidePanels)] = true,
+                [nameof(LierneWorkspace.EnableBottomPanel)] = true
+            });
+            var dock = renderer.GetDockWorkspace();
+            var items = dock.Items;
+            var start = dock.StartPanel;
+            Assert.NotNull(start);
+
+            sidePanels.Set(LierneToolRegion.Left, pinned: true, collapsed: true);
+            Assert.NotSame(start, dock.StartPanel);
+            Assert.Equal(DockSidePanelMode.Collapsed, dock.StartPanel!.Mode);
+            Assert.Same(items, dock.Items);
+
+            Assert.True(tools.Hide(new ToolWindowId("app.explorer")).Success);
+            Assert.NotSame(items, dock.Items);
+        });
+    }
+
+    [Fact]
     public async Task RendersACollapsedSidePanelWithItsToolInTheCustomRail()
     {
         await using var provider = BuildProvider();
@@ -2036,8 +2104,6 @@ public sealed class LierneShellRenderTests
 
         private T Find<T>(string name) where T : class, IComponent =>
             FindIn<T>(_shellId) ?? throw new InvalidOperationException($"The shell did not render a {name}.");
-
-        public T? FindComponent<T>() where T : class, IComponent => FindIn<T>(_shellId);
 
         public IReadOnlyList<T> FindComponents<T>() where T : class, IComponent
         {

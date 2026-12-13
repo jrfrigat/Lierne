@@ -404,15 +404,27 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         _sideDockAttributes = null;
         _canonicalLayout = model.Layout;
         var items = new DockItem[model.Items.Count];
+        var itemsChanged = items.Length != _items.Length;
         for (var index = 0; index < items.Length; index++)
         {
             var item = model.Items[index];
             var entry = model.Entries[item.Key];
             entry.ItemIndex = index;
-            items[index] = Decorate(item, entry);
+            var decorated = Decorate(item, entry);
+            items[index] = decorated;
+            if (!itemsChanged && !ReferenceEquals(decorated, _items[index]))
+            {
+                itemsChanged = true;
+            }
         }
 
-        _items = items;
+        // FlareDockWorkspace 0.70.0 skips its validation and geometry rebuild when Items keeps the
+        // same reference, so a model whose presentation did not change keeps the accepted array.
+        if (itemsChanged)
+        {
+            _items = items;
+        }
+
         _baseItems = model.Items;
         _entries = model.Entries;
     }

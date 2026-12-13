@@ -147,34 +147,62 @@ public partial class LierneWorkspace
     private static LiernePanelState PersistentSidePanel(LiernePanelState state) =>
         state.Pinned ? state : state with { Collapsed = true };
 
+    private DockSidePanel? _leftSidePanel;
+    private DockSidePanel? _rightSidePanel;
+    private DockSidePanel? _bottomSidePanel;
+    private Func<DockGroup, DockGroupTabs>? _groupTabsDelegate;
+    private Func<DockGroup, RenderFragment?>? _groupCaptionDelegate;
+    private Func<DockGroup, bool>? _showTabStripDelegate;
+    private RenderFragment<DockGroup>? _sideActionsDelegate;
+    private RenderFragment<DockPanelSide>? _sideRailDelegate;
+    private EventCallback<DockPanelSide>? _overlayDismissed;
+
     internal IReadOnlyDictionary<string, object?> SideDockAttributes =>
         _sideDockAttributes ??= BuildSideDockAttributes();
 
+    // FlareDockWorkspace 0.70.0 compares the layout-related inputs by reference (the dock panels)
+    // or equality (the delegates) to decide whether to rebuild its geometry. Keep both stable while
+    // they did not change, so a model-only re-render does not invalidate the accepted dock.
+    private Func<DockGroup, DockGroupTabs> GroupTabsDelegate => _groupTabsDelegate ??= GroupTabsFor;
+
+    private Func<DockGroup, RenderFragment?> GroupCaptionTemplate => _groupCaptionDelegate ??= group =>
+    {
+        if (EnableBottomPanel && IsBottomControlGroup(group))
+        {
+            return (BottomPanelCaption ?? DefaultBottomCaption)(
+                CreateSideContext(LierneToolRegion.Bottom, group));
+        }
+
+        return EnableSidePanels && SidePanelCaption is not null ? RenderSideCaption(group) : null;
+    };
+
+    private Func<DockGroup, bool> ShowTabStripDelegate => _showTabStripDelegate ??= ShowGroupTabs;
+
+    private RenderFragment<DockGroup> SideActionsTemplate => _sideActionsDelegate ??= RenderSideActions;
+
+    private RenderFragment<DockPanelSide> SideRailTemplate => _sideRailDelegate ??= RenderSideRail;
+
+    private EventCallback<DockPanelSide> OverlayDismissed =>
+        _overlayDismissed ??= EventCallback.Factory.Create<DockPanelSide>(this, DismissSideOverlay);
+
     private Dictionary<string, object?> BuildSideDockAttributes() => new()
     {
-        [nameof(FlareDockWorkspace.GroupTabs)] = (Func<DockGroup, DockGroupTabs>)GroupTabsFor,
+        [nameof(FlareDockWorkspace.GroupTabs)] = GroupTabsDelegate,
         [nameof(FlareDockWorkspace.StartPanel)] = GetSidePanel(LierneToolRegion.Left, "split:left"),
         [nameof(FlareDockWorkspace.EndPanel)] = GetSidePanel(LierneToolRegion.Right, "split:right"),
         [nameof(FlareDockWorkspace.BottomPanel)] = GetBottomPanel("split:bottom"),
-        [nameof(FlareDockWorkspace.GroupCaptionTemplate)] =
-            (Func<DockGroup, RenderFragment?>)(group =>
-            {
-                if (EnableBottomPanel && IsBottomControlGroup(group))
-                {
-                    return (BottomPanelCaption ?? DefaultBottomCaption)(
-                        CreateSideContext(LierneToolRegion.Bottom, group));
-                }
-
-                return EnableSidePanels && SidePanelCaption is not null ? RenderSideCaption(group) : null;
-            }),
+        [nameof(FlareDockWorkspace.GroupCaptionTemplate)] = GroupCaptionTemplate,
         [nameof(FlareDockWorkspace.ShowTabStripForGroup)] =
             (EnableSidePanels || EnableBottomPanel) && !ShowUnpinnedSideTabs
-                ? (Func<DockGroup, bool>)ShowGroupTabs
+                ? ShowTabStripDelegate
                 : null,
         [nameof(FlareDockWorkspace.GroupActionsTemplate)] =
-            EnableSidePanels && (SidePanelCaption is null || SidePanelActions is not null) ? RenderSideActions : null,
-        [nameof(FlareDockWorkspace.SideRailTemplate)] = EnableSidePanels || EnableBottomPanel ? RenderSideRail : null,
-        [nameof(FlareDockWorkspace.OverlayDismissed)] = EventCallback.Factory.Create<DockPanelSide>(this, DismissSideOverlay)
+            EnableSidePanels && (SidePanelCaption is null || SidePanelActions is not null)
+                ? SideActionsTemplate
+                : null,
+        [nameof(FlareDockWorkspace.SideRailTemplate)] =
+            EnableSidePanels || EnableBottomPanel ? SideRailTemplate : null,
+        [nameof(FlareDockWorkspace.OverlayDismissed)] = OverlayDismissed
     };
 
     private DockGroupTabs GroupTabsFor(DockGroup group)
@@ -203,7 +231,23 @@ public partial class LierneWorkspace
         var state = SidePanels.Get(region);
         var mode = state.Collapsed ? DockSidePanelMode.Collapsed :
             state.Pinned ? DockSidePanelMode.Docked : DockSidePanelMode.Overlay;
-        return new DockSidePanel(key, mode);
+        var cached = region == LierneToolRegion.Left ? _leftSidePanel : _rightSidePanel;
+        if (cached is not null && cached.SplitKey == key && cached.Mode == mode)
+        {
+            return cached;
+        }
+
+        var panel = new DockSidePanel(key, mode);
+        if (region == LierneToolRegion.Left)
+        {
+            _leftSidePanel = panel;
+        }
+        else
+        {
+            _rightSidePanel = panel;
+        }
+
+        return panel;
     }
 
     private DockSidePanel? GetBottomPanel(string key)
@@ -216,7 +260,14 @@ public partial class LierneWorkspace
         var state = SidePanels.Get(LierneToolRegion.Bottom);
         var mode = state.Collapsed ? DockSidePanelMode.Collapsed :
             state.Pinned ? DockSidePanelMode.Docked : DockSidePanelMode.Overlay;
-        return new DockSidePanel(key, mode);
+        if (_bottomSidePanel is not null && _bottomSidePanel.SplitKey == key &&
+            _bottomSidePanel.Mode == mode)
+        {
+            return _bottomSidePanel;
+        }
+
+        _bottomSidePanel = new DockSidePanel(key, mode);
+        return _bottomSidePanel;
     }
 
     private static LierneToolRegion ToolRegion(DockPanelSide side) => side switch
