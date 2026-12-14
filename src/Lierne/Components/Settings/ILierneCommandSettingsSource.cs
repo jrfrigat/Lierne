@@ -17,10 +17,12 @@ public interface ILierneCommandSettingsSource
 /// <param name="DefaultShortcut">The default gesture, if any.</param>
 /// <param name="Shortcut">The effective gesture, if any.</param>
 /// <param name="SetShortcut">Updates the gesture, or is null for a command that needs arguments.</param>
+/// <param name="Context">The localized keyboard context where the command applies, if any.</param>
 public sealed record LierneCommandSetting(
     CommandId Id,
     string Title,
     string Category,
     string? DefaultShortcut,
     string? Shortcut,
-    Func<string?, Task>? SetShortcut);
+    Func<string?, Task>? SetShortcut,
+    string? Context = null);

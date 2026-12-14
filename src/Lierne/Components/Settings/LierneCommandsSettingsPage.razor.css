@@ -1,0 +1,16 @@
+.lierne-commands-settings {
+    min-block-size: 0;
+}
+
+.lierne-commands-settings__row {
+    block-size: calc(var(--flare-input-height-md) + 2 * var(--flare-table-cell-padding-v-dense));
+}
+
+.lierne-commands-settings__row > td {
+    vertical-align: middle;
+}
+
+.lierne-commands-settings__context {
+    white-space: nowrap;
+    color: var(--flare-color-on-surface-variant);
+}

@@ -81,6 +81,7 @@
   <data name="commandsNoMatches" xml:space="preserve"><value>Команды не найдены.</value></data>
   <data name="commandsDescription" xml:space="preserve"><value>Описание</value></data>
   <data name="commandsIdentifier" xml:space="preserve"><value>Команда</value></data>
+  <data name="commandsContext" xml:space="preserve"><value>Контекст</value></data>
   <data name="commandsShortcut" xml:space="preserve"><value>Сочетание клавиш</value></data>
   <data name="commandsShortcutActions" xml:space="preserve"><value>Действия с сочетанием</value></data>
   <data name="commandsShortcutActionsHint" xml:space="preserve"><value>Восстановить сочетание по умолчанию можно через контекстное меню или Alt+Стрелка вниз.</value></data>
