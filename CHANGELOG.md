@@ -2,6 +2,12 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.6.1
+
+### Changed
+
+- Lierne now requires Flare 0.71.0 or later. Update any Flare packages pinned to earlier versions in the host. The update persists user-resized column widths in `FlareDataGrid` state and clears a saved width on double-click, adds `FlareTextArea.FillHeight`, renders `FlareLazy` content immediately under static SSR, fixes `ColumnDefinitions` resize handles, persisted `PageSize` and the resize/reorder interaction in `FlareDataGrid`, and opens `FlareDrawer`, the `FlareLayout` drawer scrim and `FlareOverlay` in the browser top layer so an ancestor with containment no longer clips or confines them. `IDataGridJsService.InitResizeHandlesAsync` now takes a `DotNetObjectReference`, so a host that implements the interface must update it.
+
 ## 0.6.0
 
 ### Added
