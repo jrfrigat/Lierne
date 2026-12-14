@@ -9,10 +9,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageVersion Include="Flare.Blazor" Version="0.70.0" />
-    <PackageVersion Include="Flare.Components.IDE" Version="0.70.0" />
-    <PackageVersion Include="Flare.Theme.FluentUI2" Version="0.70.0" />
-    <PackageVersion Include="Flare.Theme.VisualStudio" Version="0.70.0" />
+    <PackageVersion Include="Flare.Blazor" Version="0.71.0" />
+    <PackageVersion Include="Flare.Components.IDE" Version="0.71.0" />
+    <PackageVersion Include="Flare.Theme.FluentUI2" Version="0.71.0" />
+    <PackageVersion Include="Flare.Theme.VisualStudio" Version="0.71.0" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.3" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
