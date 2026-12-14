@@ -52,6 +52,10 @@ public partial class LierneShell : IDisposable
     [Parameter]
     public bool UseTabContextMenu { get; set; }
 
+    /// <summary>Gets or sets a host template that replaces the contents of the tab context menu.</summary>
+    [Parameter]
+    public RenderFragment<LierneTabContext>? TabContextMenuTemplate { get; set; }
+
     /// <summary>Enables pin, collapse and overlay controls for the side regions.</summary>
     [Parameter]
     public bool EnableSidePanels { get; set; }

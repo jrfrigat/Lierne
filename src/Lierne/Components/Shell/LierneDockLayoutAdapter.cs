@@ -54,7 +54,8 @@ internal static class LierneDockLayoutAdapter
         IReadOnlyDictionary<string, double>? fractions = null,
         bool placementsSorted = false,
         IReadOnlyDictionary<string, LierneDockEntry>? previousEntries = null,
-        IReadOnlyList<DockItem>? previousItems = null)
+        IReadOnlyList<DockItem>? previousItems = null,
+        DockNode? mainLayout = null)
     {
         var visible = new HashSet<ToolWindowId>();
         for (var index = 0; index < tools.Count; index++)
@@ -159,10 +160,11 @@ internal static class LierneDockLayoutAdapter
         string? SelectedDocument(LierneDockLocation location) => activeDocument?.Location == location
             ? activeDocument.Id
             : selectedDocuments.GetValueOrDefault(location);
-        var main = hasStart
-            ? new DockGroup("group:main", [StartKey], StartKey)
-            : BuildGroup("group:main", documentKeys.GetValueOrDefault(LierneDockLocation.Main),
-                SelectedDocument(LierneDockLocation.Main), PrefixLength) ?? new DockGroup("group:main", []);
+        var main = BuildMain(
+            mainLayout,
+            documentKeys.GetValueOrDefault(LierneDockLocation.Main),
+            SelectedDocument(LierneDockLocation.Main),
+            hasStart ? StartKey : null);
         var left = BuildRegion(LierneToolRegion.Left, documentKeys, panelKeys, panelStates,
             SelectedDocument(LierneDockLocation.Left));
         var right = BuildRegion(LierneToolRegion.Right, documentKeys, panelKeys, panelStates,
@@ -230,6 +232,158 @@ internal static class LierneDockLayoutAdapter
 
     internal static LierneDockLocation? DocumentRegionOf(DockNode root, string targetKey) =>
         FindDocumentRegion(root, targetKey, null);
+
+    internal static DockNode? MainNodeOf(DockNode? node) => node is DockSplit split
+        ? split.Key switch
+        {
+            "split:left" => MainNodeOf(split.Second),
+            "split:right" or "split:bottom" => MainNodeOf(split.First),
+            _ => split
+        }
+        : node;
+
+    private static DockNode BuildMain(
+        DockNode? previous,
+        List<string>? documentKeys,
+        string? selectedDocument,
+        string? startKey)
+    {
+        if (documentKeys is not { Count: > 0 })
+        {
+            return startKey is not null
+                ? new DockGroup("group:main", [startKey], startKey)
+                : new DockGroup("group:main", []);
+        }
+
+        if (previous is null or DockGroup { Items.IsEmpty: true })
+        {
+            return BuildGroup("group:main", documentKeys, selectedDocument, PrefixLength)!;
+        }
+
+        var allowed = new HashSet<string>(documentKeys, StringComparer.Ordinal);
+        var present = new HashSet<string>(StringComparer.Ordinal);
+        var reconciled = ReconcileMain(previous, allowed, present);
+        List<string>? missing = null;
+        foreach (var key in documentKeys)
+        {
+            if (!present.Contains(key))
+            {
+                (missing ??= []).Add(key);
+            }
+        }
+
+        if (missing is not null)
+        {
+            reconciled = reconciled is null
+                ? new DockGroup("group:main", [.. documentKeys])
+                : AppendToFirstGroup(reconciled, missing);
+        }
+
+        if (reconciled is null)
+        {
+            return new DockGroup("group:main", []);
+        }
+
+        return SelectMainDocument(reconciled, selectedDocument);
+    }
+
+    private static DockNode? ReconcileMain(
+        DockNode node,
+        HashSet<string> allowed,
+        HashSet<string> present)
+    {
+        if (node is DockGroup group)
+        {
+            var builder = ImmutableArray.CreateBuilder<string>(group.Items.Length);
+            foreach (var item in group.Items)
+            {
+                if (allowed.Contains(item) && present.Add(item))
+                {
+                    builder.Add(item);
+                }
+            }
+
+            if (builder.Count == 0)
+            {
+                return null;
+            }
+
+            var items = builder.ToImmutable();
+            var active = group.ActiveKey is { } key && items.Contains(key) ? key : items[0];
+            return items.SequenceEqual(group.Items) && active == group.ActiveKey
+                ? group
+                : group with { Items = items, ActiveKey = active };
+        }
+
+        var split = (DockSplit)node;
+        var first = ReconcileMain(split.First, allowed, present);
+        var second = ReconcileMain(split.Second, allowed, present);
+        if (first is null)
+        {
+            return second;
+        }
+
+        if (second is null)
+        {
+            return first;
+        }
+
+        return ReferenceEquals(first, split.First) && ReferenceEquals(second, split.Second)
+            ? split
+            : split with { First = first, Second = second };
+    }
+
+    private static DockNode AppendToFirstGroup(DockNode node, List<string> missing)
+    {
+        if (node is DockGroup group)
+        {
+            return group with
+            {
+                Items = group.Items.AddRange(missing),
+                ActiveKey = group.ActiveKey ?? group.Items[0]
+            };
+        }
+
+        var split = (DockSplit)node;
+        var first = AppendToFirstGroup(split.First, missing);
+        return ReferenceEquals(first, split.First) ? split : split with { First = first };
+    }
+
+    private static DockNode SelectMainDocument(DockNode node, string? documentId)
+    {
+        if (string.IsNullOrEmpty(documentId))
+        {
+            return node;
+        }
+
+        if (node is DockGroup group)
+        {
+            foreach (var key in group.Items)
+            {
+                if (MatchesDocument(key, documentId))
+                {
+                    return group.ActiveKey == key ? group : group with { ActiveKey = key };
+                }
+            }
+
+            return group;
+        }
+
+        var split = (DockSplit)node;
+        var first = SelectMainDocument(split.First, documentId);
+        if (!ReferenceEquals(first, split.First))
+        {
+            return split with { First = first };
+        }
+
+        var second = SelectMainDocument(split.Second, documentId);
+        return ReferenceEquals(second, split.Second) ? split : split with { Second = second };
+    }
+
+    private static bool MatchesDocument(string key, string documentId) =>
+        key.Length > PrefixLength &&
+        key.StartsWith(DocumentPrefix, StringComparison.Ordinal) &&
+        key.AsSpan(PrefixLength).SequenceEqual(documentId.AsSpan());
 
     internal static LierneToolRegion? ToolRegionOf(DockNode root, string targetKey) =>
         FindToolRegion(root, targetKey, null);

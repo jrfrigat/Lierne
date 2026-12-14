@@ -34,6 +34,9 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         $"{Flare.Css.Tokens.Button.IconOnlyIconSize.Xs}: var({Flare.Css.Tokens.Tabs.CloseIconSize}, 1rem)";
 
     private DockNode _layout = new DockGroup("group:main", []);
+    private DockNode? _mainLayout;
+    private RenderFragment<DockTabContext>? _wrappedTabContextMenuTemplate;
+    private RenderFragment<LierneTabContext>? _tabContextMenuTemplateSource;
     private DockItem[] _items = [];
     private IReadOnlyList<DockItem> _baseItems = [];
     private Dictionary<string, LierneDockEntry> _entries = new(StringComparer.Ordinal);
@@ -114,6 +117,41 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     /// <summary>Gets or sets whether the dock shows tab actions from a context menu.</summary>
     [Parameter]
     public bool UseTabContextMenu { get; set; }
+
+    /// <summary>Gets or sets a host template that replaces the contents of the tab context menu.</summary>
+    [Parameter]
+    public RenderFragment<LierneTabContext>? TabContextMenuTemplate { get; set; }
+
+    private RenderFragment<DockTabContext>? WrappedTabContextMenuTemplate
+    {
+        get
+        {
+            if (TabContextMenuTemplate is null)
+            {
+                return null;
+            }
+
+            if (!ReferenceEquals(_tabContextMenuTemplateSource, TabContextMenuTemplate) ||
+                _wrappedTabContextMenuTemplate is null)
+            {
+                _tabContextMenuTemplateSource = TabContextMenuTemplate;
+                _wrappedTabContextMenuTemplate = RenderTabContextMenu;
+            }
+
+            return _wrappedTabContextMenuTemplate;
+        }
+    }
+
+    private RenderFragment RenderTabContextMenu(DockTabContext dock)
+    {
+        if (TabContextMenuTemplate is not { } template)
+        {
+            return _ => { };
+        }
+
+        var document = Entry(dock.Key)?.Document is { } entry ? FindDocument(entry.Id) : null;
+        return template(new LierneTabContext(document, dock));
+    }
 
     private RenderFragment? StartSurface => _pluginStartSurface ?? StartContent;
 
@@ -403,6 +441,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         // Every accepted dock model can change the split presence captured by DockSidePanel.
         _sideDockAttributes = null;
         _canonicalLayout = model.Layout;
+        _mainLayout = LierneDockLayoutAdapter.MainNodeOf(model.Layout);
         var items = new DockItem[model.Items.Count];
         var itemsChanged = items.Length != _items.Length;
         for (var index = 0; index < items.Length; index++)
@@ -520,6 +559,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 
         _layout = layout;
         _canonicalLayout = canonical;
+        _mainLayout = LierneDockLayoutAdapter.MainNodeOf(_layout);
         return true;
     }
 
@@ -559,7 +599,8 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
             rebuildFractions ? _restoredFractions : null,
             placementsSorted: sortedPlacements,
             previousEntries: _entries,
-            previousItems: _baseItems);
+            previousItems: _baseItems,
+            mainLayout: _mainLayout);
     }
 
     private void SyncSelection()
@@ -823,6 +864,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
                 RememberActiveDocument(Documents.Active);
                 _layout = change.Proposed;
                 _canonicalLayout = canonical;
+                _mainLayout = LierneDockLayoutAdapter.MainNodeOf(_layout);
                 SaveWorkspace();
                 return Task.CompletedTask;
             }
@@ -830,6 +872,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 
         SyncSelection();
         _layout = change.Proposed;
+        _mainLayout = LierneDockLayoutAdapter.MainNodeOf(_layout);
         var model = BuildModel();
         if (model.Entries.ContainsKey(LierneDockLayoutAdapter.StartKey) !=
             _entries.ContainsKey(LierneDockLayoutAdapter.StartKey))
