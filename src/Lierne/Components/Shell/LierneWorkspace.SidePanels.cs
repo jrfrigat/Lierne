@@ -139,10 +139,16 @@ public partial class LierneWorkspace
             if (placement.Region == LierneToolRegion.Bottom)
             {
                 await OpenBottomItemAsync(key);
-                return;
+            }
+            else
+            {
+                await OpenSideRailItemAsync(placement.Region, key);
             }
 
-            await OpenSideRailItemAsync(placement.Region, key);
+            if (!_disposed)
+            {
+                StateHasChanged();
+            }
         });
     }
 
