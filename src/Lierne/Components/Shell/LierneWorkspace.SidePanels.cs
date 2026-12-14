@@ -128,19 +128,21 @@ public partial class LierneWorkspace
             return;
         }
 
-        _ = InvokeAsync(() =>
+        _ = InvokeAsync(async () =>
         {
-            if (_disposed || Panels.Get(tool) is not { } placement || !IsCollapsibleRegion(placement.Region) ||
-                SidePanels.Get(placement.Region) is not { Collapsed: true } state)
+            if (_disposed || Panels.Get(tool) is not { } placement || !IsCollapsibleRegion(placement.Region))
             {
                 return;
             }
 
-            SidePanels.Store(placement.Region, state with { ToolKey = tool.Value });
             var key = LierneDockLayoutAdapter.PanelKey(tool);
-            _layout = LierneDockLayoutAdapter.SelectItem(_layout, key) ?? _layout;
-            _canonicalLayout = LierneDockLayoutAdapter.SelectItem(_canonicalLayout, key) ?? _canonicalLayout;
-            RevealSidePanel(placement.Region);
+            if (placement.Region == LierneToolRegion.Bottom)
+            {
+                await OpenBottomItemAsync(key);
+                return;
+            }
+
+            await OpenSideRailItemAsync(placement.Region, key);
         });
     }
 
