@@ -298,6 +298,9 @@ public partial class LierneWorkspace
     {
         var state = SidePanels.Get(region);
         var tabs = DockOptionsFor(region);
+        var active = group.ActiveKey is { } activeKey && Entry(activeKey) is { } activeEntry
+            ? _items[activeEntry.ItemIndex]
+            : null;
         return new LierneSidePanelContext(
             region, GroupLabel(group), state.Pinned, state.Collapsed,
             EventCallback.Factory.Create(this, () => ToggleSidePin(region)),
@@ -310,8 +313,20 @@ public partial class LierneWorkspace
                 _ => TabsPlacement.Bottom
             },
             Variant = tabs.CollapsedVariant,
-            Rotation = tabs.Rotation
+            Rotation = tabs.Rotation,
+            CanClose = active?.CanClose == true,
+            Close = EventCallback.Factory.Create(this, () => CloseGroupActive(group))
         };
+    }
+
+    private void CloseGroupActive(DockGroup group)
+    {
+        if (_disposed || group.ActiveKey is not { } key || Entry(key) is not { } entry)
+        {
+            return;
+        }
+
+        CloseItem(_items[entry.ItemIndex]);
     }
 
     private void ToggleSidePin(LierneToolRegion region)

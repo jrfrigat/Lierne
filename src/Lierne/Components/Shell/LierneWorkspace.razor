@@ -37,7 +37,7 @@ else
                     }
                 </TabMarkerTemplate>
                 <TabActionsTemplate Context="item">
-                    @if (item.CanClose)
+                    @if (item.CanClose && Entry(item.Key)?.Document is not null)
                     {
                         var closeLabel = $"{HostLabel("close")} {item.Title}";
                         <FlareIconButton Size="FlareSize.Xs"
@@ -59,6 +59,7 @@ else
         @{
             var pinLabel = HostLabel(context.Pinned ? "unpinPanel" : "pinPanel");
             var collapseLabel = HostLabel("collapsePanel");
+            var closeLabel = $"{HostLabel("close")} {context.Title}";
         }
         <FlareIconButton Size="FlareSize.Xs"
                          Variant="ButtonVariant.Text"
@@ -67,6 +68,15 @@ else
                          Tooltip="@pinLabel"
                          aria-pressed="@(context.Pinned ? "true" : "false")"
                          OnClick="context.TogglePin" />
+        @if (context.CanClose)
+        {
+            <FlareIconButton Size="FlareSize.Xs"
+                             Variant="ButtonVariant.Text"
+                             Icon="FlareIcons.Close"
+                             AriaLabel="@closeLabel"
+                             Tooltip="@closeLabel"
+                             OnClick="context.Close" />
+        }
         <FlareIconButton Size="FlareSize.Xs"
                          Variant="ButtonVariant.Text"
                          Icon="@(context.Region switch
@@ -84,6 +94,7 @@ else
         @{
             var pinLabel = HostLabel(context.Pinned ? "unpinPanel" : "pinPanel");
             var collapseLabel = HostLabel("collapsePanel");
+            var closeLabel = $"{HostLabel("close")} {context.Title}";
         }
         <FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.XXSmall"
                     Padding="FlareSpacing.XXSmall" StretchFirst>
@@ -95,6 +106,15 @@ else
                              Tooltip="@pinLabel"
                              aria-pressed="@(context.Pinned ? "true" : "false")"
                              OnClick="context.TogglePin" />
+            @if (context.CanClose)
+            {
+                <FlareIconButton Size="FlareSize.Xs"
+                                 Variant="ButtonVariant.Text"
+                                 Icon="FlareIcons.Close"
+                                 AriaLabel="@closeLabel"
+                                 Tooltip="@closeLabel"
+                                 OnClick="context.Close" />
+            }
             <FlareIconButton Size="FlareSize.Xs"
                              Variant="ButtonVariant.Text"
                              Icon="FlareIcons.ExpandMore"

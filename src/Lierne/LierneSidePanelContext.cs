@@ -30,6 +30,12 @@ public sealed record LierneSidePanelContext(
 
     /// <summary>Gets the label rotation configured for the region's tabs.</summary>
     public TabLabelRotation Rotation { get; init; } = TabLabelRotation.None;
+
+    /// <summary>Gets whether the active item in the region can be closed.</summary>
+    public bool CanClose { get; init; }
+
+    /// <summary>Closes the active item in the region.</summary>
+    public EventCallback Close { get; init; }
 }
 
 /// <summary>Describes a visible item offered by a collapsed region rail.</summary>
