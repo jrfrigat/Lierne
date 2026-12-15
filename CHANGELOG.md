@@ -2,6 +2,29 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.7.0
+
+### Added
+
+- Customize the tab context menu with `TabContextMenuTemplate` on `LierneShell` or `LierneWorkspace`. With `UseTabContextMenu` enabled, the template receives a `LierneTabContext` with the document shown by the tab (or `null` for a tool window), the tab key and item, the Flare dock context (`Dock`, whose `Group` is the tab's dock group), `CanClose`/`CanSplit`, `CloseAsync` and `SplitAsync(DockAxis)`. Without a template the default tab actions stay.
+- Split the main area into multiple document tab groups. Main-area groups created by moving or splitting document tabs are preserved when documents open, change or close; documents can move between main groups, empty groups are pruned, and selection and tab titles stay coherent.
+- Show and search the keyboard context of a command in the Commands settings page. `LierneCommandSetting` accepts an optional `Context`; the page shows a localized Context column and matches it in search.
+- Close the active panel item from the side and bottom panel captions. `LierneSidePanelContext` exposes `CanClose` and `Close`, and the default captions show a close button next to pin.
+
+### Changed
+
+- Lierne now requires Flare 0.72.0 or later. Update any Flare packages pinned to earlier versions in the host. Flare 0.72.0 makes the `FlareDockWorkspace` tab context menu customizable through `TabContextMenuTemplate` and `DockTabContext`, lets a dock tab start a drag from anywhere on the tab, marks the focused dock group with `data-flare-dock-focused` on its caption, tabs and pane, lets a `FlareTreeView` supply drag sources to an enclosing `FlareDragContext` (`ExternalDrag`, `ExternalDragGroup` and Alt+Arrow keyboard moves), resolves groups of nested drag contexts against the nearest enclosing context that declares them, reports pointer drop coordinates in `FlareDropEventArgs.ClientX`/`ClientY` (`null` for keyboard moves), and refreshes the Fluent UI SVG icon catalog from package 5.1.0 with the size-20-only `PlugConnectedAdd` and `PlugConnectedCheckmark` icons without removing existing icons.
+- Commands settings rows share one height even when a command has no editable shortcut.
+
+### Fixed
+
+- Showing an already visible tool window selects its tab in the bottom or side dock, reveals the region including a collapsed panel, and repaints the dock after activation.
+- Panel tabs no longer show a close button; the close action is available on the panel caption. Document tabs keep their close action.
+
+### Breaking changes
+
+- `LierneCommandSetting` gained an optional `Context` parameter at the end of its positional record. Existing source calls with six arguments still compile; precompiled consumers and six-value deconstructions must be rebuilt or updated.
+
 ## 0.6.1
 
 ### Changed

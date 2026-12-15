@@ -9,7 +9,7 @@ item, or a component for a supported slot.
 
 The workspace maps documents and tool windows to `FlareDockWorkspace`. Users can move tabs, split
 groups, reorder and resize them; Lierne accepts the change and updates the document and panel
-services. Lierne requires Flare 0.71.0 or later.
+services. Lierne requires Flare 0.72.0 or later.
 
 ## Compose the shell
 
@@ -65,6 +65,36 @@ from the application alongside the title. The tab keeps its accessible name and 
 Lierne uses the same template in the workspace tab header for the center, left and right docks.
 The tab keeps its accessible name and close control.
 
+## Customize the tab context menu
+
+Set `UseTabContextMenu` on `LierneShell` or `LierneWorkspace` to move tab actions from the ends of
+tab strips into a menu opened from a tab with right-click, the context-menu key or Shift+F10.
+Supply `TabContextMenuTemplate` to replace the default menu entries. The template receives a
+`LierneTabContext` with the document shown by the tab (`Document`, or `null` for a tool window),
+the tab key and item (`Key`, `Item`), the Flare `DockTabContext` (`Dock`, whose `Group` is the tab's
+dock group), `CanClose` and `CanSplit`, and the `CloseAsync()` and `SplitAsync(DockAxis)` actions.
+
+```razor
+@using Flare.Components
+@using Flare.Components.IDE
+@using Lierne
+
+<LierneShell UseTabContextMenu>
+    <TabContextMenuTemplate Context="tab">
+        <FlareMenuItem OnClick="tab.CloseAsync" Disabled="@(!tab.CanClose)">Close</FlareMenuItem>
+        <FlareMenuItem OnClick="@(() => tab.SplitAsync(DockAxis.Horizontal))"
+                       Disabled="@(!tab.CanSplit)">Split right</FlareMenuItem>
+    </TabContextMenuTemplate>
+</LierneShell>
+```
+
+## Group documents in the main area
+
+Moving or splitting a document tab in the main area creates another main document group. Lierne
+keeps those main-area splits when documents open, change or close, lets a document move between
+main groups, and removes a group once it has no tabs left. Selection and tab titles follow the
+document groups.
+
 ## Collapse the tool regions
 
 Set `EnableSidePanels` to pin, collapse and overlay the left and right regions. Set
@@ -102,7 +132,11 @@ The rail context exposes `Placement`, `Variant` and `Rotation` to custom rail te
 both receive a `LierneSidePanelContext` whose `Items` lists the bottom tools in dock order. The pin
 and collapse state is saved with the workspace, and `ShowBottomPanel` keeps controlling the host
 bottom surface independently. `EnableBottomPanel` does not change the side regions, and
-`EnableSidePanels` does not change the bottom region.
+`EnableSidePanels` does not change the bottom region. The default side and bottom captions show a
+close button next to pin when the active panel item can be closed; `LierneSidePanelContext` exposes
+`CanClose` and `Close` to custom captions and actions. Panel tabs no longer carry a close button,
+while document tabs keep theirs. Calling `Show` for an already visible tool window selects its tab
+in its dock and reveals the region.
 
 ## Choose storage
 

@@ -72,6 +72,8 @@ Each page of declarative settings participates in settings transfer automaticall
 
 Register an `ILierneSettingsErrorHandler` in the application's scoped services to send errors from the built-in settings surfaces to its diagnostics. `TryHandle` receives a `LierneSettingsError` with the source, code, localized message and details, and returns `true` when the error was presented so Lierne suppresses its inline message.
 
+Hosts that register commands outside the plugin catalog implement `ILierneCommandSettingsSource`. The Commands settings page lists those commands and shows each command's optional localized `Context` in the Context column; search matches it as well.
+
 A tool window derives from `LierneToolWindowComponent` and can live on the left, right or bottom.
 A document derives from `LierneDocumentComponent` and can move between the center and side
 regions. Both expose the scoped services through their respective `Context`.
