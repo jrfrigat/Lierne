@@ -2,6 +2,17 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.8.0
+
+### Added
+
+- Reset settings from the Settings Reset page (`lattice.settings.reset`). The built-in sections restore declared plugin settings, command shortcuts and tool window visibility to their defaults; plugins contribute their own sections with `AddSettingsResetSection` and `SettingsResetSectionDescriptor`, and hosts drive the selected sections through `ISettingsResetService`, which runs them in order and stops at the first failure.
+- Check for an extension point before contributing with `ILiernePluginBuilder.TryGetExtensionPoint<T>`. It returns `false` when the point is missing or is declared with another contract, instead of throwing like `GetExtensionPoint<T>`.
+
+### Changed
+
+- Lierne now requires Flare 0.73.0 or later. Update any Flare packages pinned to earlier versions in the host. Flare 0.73.0 adds `FlarePropertyGridItem.NameContent` for styled property names while `Name` stays the tooltip, lets drag hit testing pass only through elements marked `data-flare-drag-through` (the dock auto-hide dismissal backdrop carries it while other overlays block drops), and fixes drag hit testing for nested foreign drag groups and zones, for drop zones refused for the current drag (`CanDrop`, `Accepts`, `RefusedTargets`), and for drops under the auto-hide overlay dismissal backdrop.
+
 ## 0.7.0
 
 ### Added

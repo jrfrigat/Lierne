@@ -226,6 +226,7 @@ public interface ILiernePlugin
 | `AddStatusBarItem` | элемент статус-бара с командой или компонентом |
 | `AddShellContent` | компонент, заменяющий одну поверхность оболочки |
 | `AddSettingsTransfer` | секция импорта/экспорта настроек |
+| `AddSettingsResetSection` | секция сброса настроек |
 | `AddStrings` | каталог локализованных строк |
 
 Зависимости плагинов задают порядок композиции. Порядок вкладов - сначала порядок плагинов,
@@ -234,8 +235,10 @@ public interface ILiernePlugin
 `ILiernePlugin` может объявить `Version`, `OptionalDependsOn` и `Essential`. Optional-зависимости
 упорядочивают присутствующие плагины, но их отсутствие не является ошибкой. `IExtensionPoint<T>`
 даёт типизированную точку расширения: плагин объявляет её через `AddExtensionPoint<T>`, другой
-плагин добавляет расширение через `GetExtensionPoint<T>`. Дубликат id даёт диагностику, первое
-объявление остаётся активным; подписка `Add` снимает расширение при dispose.
+плагин добавляет расширение через `GetExtensionPoint<T>`. `TryGetExtensionPoint<T>` проверяет
+наличие точки с нужным контрактом и возвращает `false` вместо исключения, если её нет или контракт
+другой. Дубликат id даёт диагностику, первое объявление остаётся активным; подписка `Add` снимает
+расширение при dispose.
 
 ### 4.2 Вклады
 
@@ -356,6 +359,17 @@ Boolean, `FlareTextField` для текста. Встроенный докуме
 `SettingsPageDescriptor.Component` остаётся escape hatch для сложных страниц (например, редактор
 горячих клавиш). Scoped-хранилище предоставляет синхронный доступ к уже загруженным значениям.
 При наличии `ILierneStateStorage` оболочка автоматически загружает и сохраняет переопределения.
+
+Страница «Сброс настроек» (`LierneHostPlugin.ResetPage`, `LierneResetSettingsPage`) показывает
+секции `ISettingsResetService` с флажками и подтверждением через `IDialogService`. Встроенный
+`LierneHostPlugin` объявляет секции `PluginSettingsResetSection`, `ShortcutsResetSection` и
+`ToolWindowResetSection`: они возвращают объявленные настройки, сочетания клавиш и видимость
+окон инструментов к значениям по умолчанию и сохраняют preferences. Плагин добавляет свою секцию
+через `AddSettingsResetSection` и `SettingsResetSectionDescriptor` (id, заголовок, порядок и
+обработчик `ResetAsync(IServiceProvider, CancellationToken)`); дубликат id даёт диагностику.
+Scoped-сервис `ISettingsResetService` (`LierneSettingsResetService`) выполняет выбранные секции
+по порядку и останавливается на первом неуспешном результате, превращая исключение секции в
+`LierneResult.Fail`.
 
 #### Состояние, документы и tool windows
 
@@ -512,7 +526,7 @@ Design 3). `AddLierneComponents()` регистрирует резолвер, с
 от Flare.
 
 Generic docking входит в сборку `Flare.Components.IDE` с версии 0.61.0, где появился
-`FlareDockWorkspace`. `Directory.Packages.props` фиксирует версию 0.72.0. Локальная сборка
+`FlareDockWorkspace`. `Directory.Packages.props` фиксирует версию 0.73.0. Локальная сборка
 против sibling checkout Flare включается через `UseLocalFlare`.
 
 ### 4.6 Сохранение состояния

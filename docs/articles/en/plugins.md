@@ -67,8 +67,13 @@ public sealed class WelcomePlugin : ILiernePlugin
 | Custom toolbar, status bar item or shell content | `AddToolbar`, `AddStatusBarItem` or `AddShellContent` |
 | Options page and its typed settings | `AddSettingsPage` and `AddSetting` |
 | Strings or a settings import/export section | `AddStrings` or `AddSettingsTransfer` |
+| Settings reset section | `AddSettingsResetSection` with a `SettingsResetSectionDescriptor` |
 
 Each page of declarative settings participates in settings transfer automatically. Register a transfer section for preferences stored outside the Lierne settings store. For asynchronous storage, set the descriptor's ExportAsync and ImportAsync callbacks. The import page previews sections before applying the user's selection.
+
+The Settings Reset page (`lattice.settings.reset`) lets the user choose sections and confirm the reset. The built-in sections restore declared plugin settings, command shortcuts and tool window visibility to their defaults. Contribute a section with `AddSettingsResetSection`: the plugin owns its reset callback, and `ISettingsResetService` runs the selected sections in order and stops at the first failure.
+
+Declare a typed extension point with `AddExtensionPoint<T>` and add extensions through `GetExtensionPoint<T>`. Use `TryGetExtensionPoint<T>` to check whether the point is declared with the expected contract before contributing; it returns `false` instead of throwing when the point is missing or has another contract.
 
 Register an `ILierneSettingsErrorHandler` in the application's scoped services to send errors from the built-in settings surfaces to its diagnostics. `TryHandle` receives a `LierneSettingsError` with the source, code, localized message and details, and returns `true` when the error was presented so Lierne suppresses its inline message.
 
