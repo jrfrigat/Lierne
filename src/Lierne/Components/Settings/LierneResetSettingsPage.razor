@@ -1,0 +1,121 @@
+@namespace Lierne
+@using Flare.Abstractions
+@using Flare.Components
+@using Flare.Components.IDE
+@implements IDisposable
+@inject ISettingsResetService ResetService
+@inject ILierneLocalizer Localizer
+@inject IDialogService Dialogs
+
+<div class="lierne-reset-settings">
+    <FlareStack Gap="FlareSpacing.Small">
+        <FlareText Typo="TypographyScale.BodyMedium">@Text("resetDescription")</FlareText>
+        <FlarePropertyGrid Title="@Text("resetSectionsTitle")">
+            @foreach (var section in ResetService.Sections)
+            {
+                var title = Localizer.Get(section.Title);
+                <FlarePropertyGridItem @key="section.Id" Name="@title">
+                    <FlareCheckbox TValue="bool"
+                                   Size="FieldSize.Sm"
+                                   InputAttributes="@Accessible(title)"
+                                   Value="@_selected.Contains(section.Id)"
+                                   ValueChanged="selected => SetSelected(section.Id, selected)" />
+                </FlarePropertyGridItem>
+            }
+        </FlarePropertyGrid>
+        @if (_error is { Length: > 0 })
+        {
+            <FlareText Typo="TypographyScale.BodySmall" Color="FlareColor.Error" role="alert">@_error</FlareText>
+        }
+        <FlareStack Row Wrap Gap="FlareSpacing.Small" Align="FlareAlignItems.Center">
+            <FlareButton Variant="ButtonVariant.Outlined"
+                         Color="FlareColor.Error"
+                         Size="ButtonSize.Sm"
+                         Disabled="@(_busy || _selected.Count == 0)"
+                         OnClick="ResetAsync">@Text("resetAction")</FlareButton>
+            @if (_done)
+            {
+                <FlareText Typo="TypographyScale.BodySmall" Color="FlareColor.Primary" role="status">@Text("resetDone")</FlareText>
+            }
+        </FlareStack>
+    </FlareStack>
+</div>
+
+@code {
+    private readonly HashSet<SettingsResetSectionId> _selected = [];
+    private bool _busy;
+    private bool _done;
+    private string? _error;
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        foreach (var section in ResetService.Sections)
+        {
+            _selected.Add(section.Id);
+        }
+
+        Localizer.Changed += OnLocalizerChanged;
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => Localizer.Changed -= OnLocalizerChanged;
+
+    private string Text(string name) => Localizer.Get(LierneHostPlugin.Key(name));
+
+    private static Dictionary<string, object> Accessible(string label) =>
+        new() { ["aria-label"] = label };
+
+    private void OnLocalizerChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void SetSelected(SettingsResetSectionId id, bool selected)
+    {
+        _done = false;
+        if (selected)
+        {
+            _selected.Add(id);
+        }
+        else
+        {
+            _selected.Remove(id);
+        }
+    }
+
+    private async Task ResetAsync()
+    {
+        if (_busy || _selected.Count == 0)
+        {
+            return;
+        }
+
+        var confirmed = await Dialogs.ConfirmAsync(
+            Text("resetConfirmTitle"),
+            Text("resetConfirmMessage"),
+            Text("resetConfirmAction"),
+            Text("cancel"));
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        _busy = true;
+        _done = false;
+        _error = null;
+        try
+        {
+            var result = await ResetService.ResetAsync([.. _selected]);
+            if (result.Success)
+            {
+                _done = true;
+            }
+            else
+            {
+                _error = result.ErrorMessage ?? result.ErrorCode ?? Text("resetFailed");
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

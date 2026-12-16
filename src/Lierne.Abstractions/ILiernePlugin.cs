@@ -95,6 +95,9 @@ public interface ILiernePluginBuilder
     /// <summary>Gets the settings-transfer sections declared so far.</summary>
     IReadOnlyList<SettingsTransferDescriptor> SettingsTransfers { get; }
 
+    /// <summary>Gets the settings-reset sections declared so far.</summary>
+    IReadOnlyList<SettingsResetSectionDescriptor> SettingsResetSections { get; }
+
     /// <summary>Gets the shell-surface contributions declared so far.</summary>
     IReadOnlyList<ShellContentDescriptor> ShellContents { get; }
 
@@ -190,6 +193,11 @@ public interface ILiernePluginBuilder
     /// <param name="descriptor">The section descriptor.</param>
     /// <remarks>The section id must be unique among the composed plugins.</remarks>
     void AddSettingsTransfer(SettingsTransferDescriptor descriptor);
+
+    /// <summary>Declares a section the Settings Reset page can restore to defaults.</summary>
+    /// <param name="descriptor">The section descriptor.</param>
+    /// <remarks>The section id must be unique among the composed plugins.</remarks>
+    void AddSettingsResetSection(SettingsResetSectionDescriptor descriptor);
 
     /// <summary>Declares a component that replaces one shell surface.</summary>
     /// <param name="descriptor">The shell-content descriptor.</param>

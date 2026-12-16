@@ -45,6 +45,7 @@ internal sealed class LiernePluginBuilder : ILiernePluginBuilder
     private readonly List<OwnedContribution<ToolbarDescriptor>> _toolbars = [];
     private readonly List<OwnedContribution<StatusBarItemDescriptor>> _statusBarItems = [];
     private readonly List<OwnedContribution<SettingsTransferDescriptor>> _settingsTransfers = [];
+    private readonly List<OwnedContribution<SettingsResetSectionDescriptor>> _settingsResetSections = [];
     private readonly List<OwnedContribution<ShellContentDescriptor>> _shellContents = [];
 
     /// <summary>Creates the builder.</summary>
@@ -147,6 +148,10 @@ internal sealed class LiernePluginBuilder : ILiernePluginBuilder
         _settingsTransfers.Select(contribution => contribution.Descriptor).ToArray();
 
     /// <inheritdoc />
+    public IReadOnlyList<SettingsResetSectionDescriptor> SettingsResetSections =>
+        _settingsResetSections.Select(contribution => contribution.Descriptor).ToArray();
+
+    /// <inheritdoc />
     public IReadOnlyList<ShellContentDescriptor> ShellContents =>
         _shellContents.Select(contribution => contribution.Descriptor).ToArray();
 
@@ -203,6 +208,10 @@ internal sealed class LiernePluginBuilder : ILiernePluginBuilder
     /// <summary>Gets the settings-transfer sections with their declaring plugin.</summary>
     public IReadOnlyList<OwnedContribution<SettingsTransferDescriptor>> OwnedSettingsTransfers =>
         _settingsTransfers;
+
+    /// <summary>Gets the settings-reset sections with their declaring plugin.</summary>
+    public IReadOnlyList<OwnedContribution<SettingsResetSectionDescriptor>> OwnedSettingsResetSections =>
+        _settingsResetSections;
 
     /// <summary>Gets the shell-surface contributions with their declaring plugin.</summary>
     public IReadOnlyList<OwnedContribution<ShellContentDescriptor>> OwnedShellContents =>
@@ -353,6 +362,15 @@ internal sealed class LiernePluginBuilder : ILiernePluginBuilder
         ArgumentNullException.ThrowIfNull(descriptor.Export);
         ArgumentNullException.ThrowIfNull(descriptor.Import);
         Add(_settingsTransfers, descriptor);
+    }
+
+    /// <inheritdoc />
+    public void AddSettingsResetSection(SettingsResetSectionDescriptor descriptor)
+    {
+        ArgumentNullException.ThrowIfNull(descriptor);
+        ArgumentException.ThrowIfNullOrWhiteSpace(descriptor.Id.Value);
+        ArgumentNullException.ThrowIfNull(descriptor.ResetAsync);
+        Add(_settingsResetSections, descriptor);
     }
 
     /// <inheritdoc />

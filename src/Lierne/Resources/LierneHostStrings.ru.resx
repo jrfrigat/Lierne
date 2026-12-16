@@ -100,4 +100,17 @@
   <data name="viewErrorTitle" xml:space="preserve"><value>Представление перестало работать</value></data>
   <data name="viewErrorDescription" xml:space="preserve"><value>Не удалось отобразить представление. Остальная рабочая область продолжает работать.</value></data>
   <data name="viewErrorRetry" xml:space="preserve"><value>Повторить</value></data>
+  <data name="cancel" xml:space="preserve"><value>Отмена</value></data>
+  <data name="resetTitle" xml:space="preserve"><value>Сброс настроек</value></data>
+  <data name="resetDescription" xml:space="preserve"><value>Выберите разделы настроек, которые нужно вернуть к значениям по умолчанию. Сохранённые подключения, открытые вкладки, история запросов, сниппеты, настройки версионирования, профили доступа и лицензия останутся.</value></data>
+  <data name="resetSectionsTitle" xml:space="preserve"><value>Что сбросить</value></data>
+  <data name="resetPluginSettings" xml:space="preserve"><value>Настройки плагинов</value></data>
+  <data name="resetShortcuts" xml:space="preserve"><value>Сочетания команд</value></data>
+  <data name="resetToolWindows" xml:space="preserve"><value>Окна инструментов</value></data>
+  <data name="resetAction" xml:space="preserve"><value>Сбросить выбранные настройки</value></data>
+  <data name="resetConfirmTitle" xml:space="preserve"><value>Сбросить выбранные настройки?</value></data>
+  <data name="resetConfirmMessage" xml:space="preserve"><value>Выбранные настройки вернутся к значениям по умолчанию. Сохранённые подключения и открытые вкладки останутся.</value></data>
+  <data name="resetConfirmAction" xml:space="preserve"><value>Сбросить</value></data>
+  <data name="resetDone" xml:space="preserve"><value>Выбранные настройки сброшены к значениям по умолчанию.</value></data>
+  <data name="resetFailed" xml:space="preserve"><value>Не удалось сбросить настройки.</value></data>
 </root>

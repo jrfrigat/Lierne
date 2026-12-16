@@ -76,6 +76,7 @@ public static class LierneServiceCollectionExtensions
         services.AddScoped<ILierneProgressService, LierneProgressService>();
         services.AddScoped<ILierneEventBus, LierneEventBus>();
         services.AddScoped<LierneSettingsTransfer>();
+        services.AddScoped<ISettingsResetService, LierneSettingsResetService>();
         services.AddScoped<LierneStatePersistence>();
         return services;
     }

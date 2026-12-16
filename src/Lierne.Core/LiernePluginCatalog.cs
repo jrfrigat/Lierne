@@ -37,6 +37,7 @@ public sealed class LiernePluginCatalog
         IReadOnlyList<ToolbarDescriptor> toolbars,
         IReadOnlyList<StatusBarItemDescriptor> statusBarItems,
         IReadOnlyList<SettingsTransferDescriptor> settingsTransfers,
+        IReadOnlyList<SettingsResetSectionDescriptor> settingsResetSections,
         IReadOnlyList<ShellContentDescriptor> shellContents,
         IReadOnlyList<LierneDiagnostic> diagnostics)
     {
@@ -69,6 +70,7 @@ public sealed class LiernePluginCatalog
         Toolbars = toolbars;
         StatusBarItems = statusBarItems;
         SettingsTransfers = settingsTransfers;
+        SettingsResetSections = settingsResetSections;
         ShellContents = shellContents;
         _shellContentsBySlot = shellContents
             .OrderBy(content => content.Order)
@@ -150,6 +152,9 @@ public sealed class LiernePluginCatalog
 
     /// <summary>Gets the settings-transfer sections in plugin order.</summary>
     public IReadOnlyList<SettingsTransferDescriptor> SettingsTransfers { get; }
+
+    /// <summary>Gets the settings-reset sections in plugin order.</summary>
+    public IReadOnlyList<SettingsResetSectionDescriptor> SettingsResetSections { get; }
 
     /// <summary>Gets the shell-surface contributions in plugin order.</summary>
     public IReadOnlyList<ShellContentDescriptor> ShellContents { get; }
@@ -261,6 +266,7 @@ public sealed class LiernePluginCatalog
             builder.OwnedToolbars.Select(contribution => contribution.Descriptor).ToArray(),
             builder.OwnedStatusBarItems.Select(contribution => contribution.Descriptor).ToArray(),
             builder.OwnedSettingsTransfers.Select(contribution => contribution.Descriptor).ToArray(),
+            builder.OwnedSettingsResetSections.Select(contribution => contribution.Descriptor).ToArray(),
             builder.OwnedShellContents.Select(contribution => contribution.Descriptor).ToArray(),
             diagnostics);
     }
@@ -405,6 +411,11 @@ public sealed class LiernePluginCatalog
             builder.OwnedSettingsTransfers,
             contribution => contribution.Section,
             "Settings section",
+            diagnostics);
+        ValidateDuplicateIds(
+            builder.OwnedSettingsResetSections,
+            contribution => contribution.Id.Value,
+            "Settings reset section",
             diagnostics);
         ValidateDuplicateIds(
             builder.OwnedShellContents,

@@ -35,6 +35,18 @@ public sealed class LierneHostPlugin : ILiernePlugin
     /// <summary>The built-in Import/Export settings page.</summary>
     public static readonly SettingsPageId TransferPage = new("lattice.settings.transfer");
 
+    /// <summary>The built-in Settings Reset page.</summary>
+    public static readonly SettingsPageId ResetPage = new("lattice.settings.reset");
+
+    /// <summary>The built-in reset section for plugin settings.</summary>
+    public static readonly SettingsResetSectionId PluginSettingsResetSection = new("lattice.reset.settings");
+
+    /// <summary>The built-in reset section for command shortcuts.</summary>
+    public static readonly SettingsResetSectionId ShortcutsResetSection = new("lattice.reset.shortcuts");
+
+    /// <summary>The built-in reset section for tool windows.</summary>
+    public static readonly SettingsResetSectionId ToolWindowResetSection = new("lattice.reset.toolWindows");
+
     /// <summary>The built-in Tools menu group; applications add their items to this group.</summary>
     public static readonly MenuGroupId ToolsMenuGroup = new("lattice.tools");
 
@@ -169,7 +181,14 @@ public sealed class LierneHostPlugin : ILiernePlugin
             30,
             typeof(LierneSettingsTransferSettingsPage),
             LierneSettingsGroup.General));
+        builder.AddSettingsPage(new SettingsPageDescriptor(
+            ResetPage,
+            Key("resetTitle"),
+            40,
+            typeof(LierneResetSettingsPage),
+            LierneSettingsGroup.General));
         LierneHostSettingsTransfer.Register(builder);
+        LierneHostSettingsReset.Register(builder);
         builder.AddStrings(new LierneStringCatalog("lattice", LierneHostStrings.ResourceManager));
     }
 
