@@ -376,7 +376,9 @@ Scoped-сервис `ISettingsResetService` (`LierneSettingsResetService`) вы�
 `ILierneContext` - наблюдаемая типизированная сумка ключей, которые определяют плагины;
 `CanExecute`, видимость пунктов и хост читают её. `ILierneDocumentService` и
 `ILierneToolWindowService` - scoped-сервисы: документы открываются/активируются/закрываются,
-tool windows показываются/скрываются/переключаются. Неизвестный тип или экземпляр возвращает
+tool windows показываются/скрываются/переключаются. `LierneTabPlacement` (`NewTabPlacement`,
+`SetNewTabPlacement`) задаёт сторону новых и закреплённых вкладок основной области, а `Reorder` -
+порядок открытых документов. Неизвестный тип или экземпляр возвращает
 стабильный код ошибки (`lattice.document.*`, `lattice.toolwindow.*`), а не исключение.
 
 `IPanelService` хранит семантические `PanelPlacement` (region, slot, mode, visible, pinned,
@@ -496,6 +498,14 @@ resourceManager))`. Строки живут в embedded `.resx`: нейтрал�
 - drag, split, reorder, resize и закрытие приходят как `DockLayoutChange`; workspace
   переводит их в `ILierneDocumentService`, `IPanelService` и `ILierneToolWindowService`,
   сохраняет принятую топологию сессии и записывает workspace;
+- закреплённые документы основной области группируются на стороне
+  `ILierneDocumentService.NewTabPlacement` (`LierneTabPlacement.Left` - в начале полосы,
+  `Right` - в конце, по умолчанию `Right`): новые документы вставляются на этой стороне,
+  `SetPinned` переносит основной документ к границе группы закреплённых, `SetNewTabPlacement`
+  перегруппировывает открытые документы, `Reorder` и перетаскивание вкладок задают порядок
+  документов, а перенос вкладки через границу закреплённых отклоняется согласно размещению;
+  `LierneDockLayoutAdapter` перестраивает порядок main-групп, сохраняя их split-структуру;
+  средний клик по закрываемой вкладке дока закрывает её через Flare 0.73.1;
 - `LierneDocumentHost` показывает выбранный view документа через `FlareTabs` или сам документ,
   если views не объявлены; объявленный `DocumentDescriptor.ViewLayout` заменяет одну полосу
   группами вкладок и split'ами `FlareSplitPane` с прозрачным разделителем и сохранённой долей.
@@ -526,7 +536,7 @@ Design 3). `AddLierneComponents()` регистрирует резолвер, с
 от Flare.
 
 Generic docking входит в сборку `Flare.Components.IDE` с версии 0.61.0, где появился
-`FlareDockWorkspace`. `Directory.Packages.props` фиксирует версию 0.73.0. Локальная сборка
+`FlareDockWorkspace`. `Directory.Packages.props` фиксирует версию 0.73.1. Локальная сборка
 против sibling checkout Flare включается через `UseLocalFlare`.
 
 ### 4.6 Сохранение состояния

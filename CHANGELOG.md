@@ -2,6 +2,16 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.8.1
+
+### Added
+
+- Pin document tabs and group them on the chosen side of the main tab strip. Pinned documents, including those restored with the workspace, stay together at the start of the main area when new tabs open on the left and at the end when new tabs open on the right, and the tab shows a pin marker. `ILierneDocumentService.NewTabPlacement` reports the side used for new and pinned tabs (default `Right`), and `SetNewTabPlacement(LierneTabPlacement)` switches it and regroups the open main documents. Pinning or unpinning a main document with `SetPinned` moves it to the boundary of the pinned group on the configured side. `Reorder(IReadOnlyList<string>)` sets the order of the open documents and returns `lattice.document.invalid_order` unless every open document is named exactly once. Dragging a document tab in the main area syncs the new order to the document service, and moving a tab across the pinned boundary is refused for the current placement. The new `ILierneDocumentService` members have default implementations, so existing implementations keep compiling.
+
+### Changed
+
+- Lierne now requires Flare 0.73.1 or later. Update any Flare packages pinned to earlier versions in the host. Flare 0.73.1 closes a closable dock tab on a middle click when the press and release land on the same tab, honoring `CanClose` and `CanRequest`, and suppresses the browser's middle-click autoscroll over dock tabs.
+
 ## 0.8.0
 
 ### Added

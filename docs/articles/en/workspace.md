@@ -9,7 +9,7 @@ item, or a component for a supported slot.
 
 The workspace maps documents and tool windows to `FlareDockWorkspace`. Users can move tabs, split
 groups, reorder and resize them; Lierne accepts the change and updates the document and panel
-services. Lierne requires Flare 0.73.0 or later.
+services. Lierne requires Flare 0.73.1 or later; a middle click closes a closable dock tab.
 
 ## Compose the shell
 
@@ -94,6 +94,19 @@ Moving or splitting a document tab in the main area creates another main documen
 keeps those main-area splits when documents open, change or close, lets a document move between
 main groups, and removes a group once it has no tabs left. Selection and tab titles follow the
 document groups.
+
+## Pin document tabs
+
+Pin a document tab to keep it in a group on the chosen side of the main tab strip; the tab shows a
+pin marker. `ILierneDocumentService.NewTabPlacement` reports the side used for new and pinned tabs
+and `SetNewTabPlacement` switches it: with `LierneTabPlacement.Left` pinned tabs stay at the start
+of the main strip and new tabs appear after them, while with `LierneTabPlacement.Right` (the
+default) pinned tabs stay at the end and new tabs appear before them. Pinning or unpinning a main
+document with `SetPinned` moves it to the boundary of the pinned group on the configured side.
+Dragging a tab within the main area syncs the document order through
+`Reorder(IReadOnlyList<string>)`, which takes every open document instance id exactly once and
+returns `lattice.document.invalid_order` otherwise. Moving a tab across the pinned boundary of the
+main area is refused for the current placement.
 
 ## Collapse the tool regions
 
