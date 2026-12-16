@@ -827,7 +827,8 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     {
         if (_disposed || !ReferenceEquals(change.Previous, _layout) ||
             (change.Action != DockAction.Activate && ReferenceEquals(change.Previous, change.Proposed)) ||
-            !CanRequest(change.Action, change.ItemKey, change.TargetKey))
+            !CanRequest(change.Action, change.ItemKey, change.TargetKey) ||
+            !IsAllowedMainMove(change))
         {
             return Task.CompletedTask;
         }
@@ -988,6 +989,105 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         });
     }
 
+    private bool IsAllowedMainMove(DockLayoutChange change)
+    {
+        if (change.Action != DockAction.Move)
+        {
+            return true;
+        }
+
+        var mainIds = LierneDockLayoutAdapter.MainDocumentIds(change.Proposed);
+        if (mainIds.Count <= 1)
+        {
+            return true;
+        }
+
+        var left = Documents.NewTabPlacement != LierneTabPlacement.Right;
+        var lastRank = -1;
+        foreach (var id in mainIds)
+        {
+            var pinned = FindDocument(id)?.Pinned == true;
+            var rank = left ? (pinned ? 0 : 1) : (pinned ? 1 : 0);
+            if (rank < lastRank)
+            {
+                return false;
+            }
+
+            lastRank = rank;
+        }
+
+        return true;
+    }
+
+    private bool ReorderMainDocuments(DockNode layout)
+    {
+        var mainIds = LierneDockLayoutAdapter.MainDocumentIds(layout);
+        var documents = Documents.Documents;
+        var slots = new List<int>();
+        var currentMain = new List<LierneDocumentInstance>();
+        var byId = new Dictionary<string, LierneDocumentInstance>(StringComparer.Ordinal);
+        for (var index = 0; index < documents.Count; index++)
+        {
+            var document = documents[index];
+            if (document.Location != LierneDockLocation.Main)
+            {
+                continue;
+            }
+
+            slots.Add(index);
+            currentMain.Add(document);
+            byId[document.Id] = document;
+        }
+
+        if (mainIds.Count != currentMain.Count)
+        {
+            return false;
+        }
+
+        var ordered = new List<LierneDocumentInstance>(mainIds.Count);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var id in mainIds)
+        {
+            if (!seen.Add(id) || !byId.TryGetValue(id, out var document))
+            {
+                return false;
+            }
+
+            ordered.Add(document);
+        }
+
+        var same = true;
+        for (var index = 0; index < ordered.Count; index++)
+        {
+            if (!ReferenceEquals(currentMain[index], ordered[index]))
+            {
+                same = false;
+                break;
+            }
+        }
+
+        if (same)
+        {
+            return false;
+        }
+
+        var replacements = new Dictionary<int, string>(slots.Count);
+        for (var index = 0; index < slots.Count; index++)
+        {
+            replacements[slots[index]] = ordered[index].Id;
+        }
+
+        var order = new string[documents.Count];
+        for (var index = 0; index < documents.Count; index++)
+        {
+            order[index] = replacements.TryGetValue(index, out var replacement)
+                ? replacement
+                : documents[index].Id;
+        }
+
+        return Documents.Reorder(order).Success;
+    }
+
     private bool Move(DockLayoutChange change)
     {
         if (change.ItemKey is not { } key)
@@ -998,8 +1098,17 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         var entry = Entry(key);
         if (entry?.Document is { Id: var documentId })
         {
-            if (LierneDockLayoutAdapter.DocumentRegionOf(change.Previous, change.TargetKey) is not { } location ||
-                FindDocument(documentId)?.Location == location || !Documents.Move(documentId, location).Success)
+            if (LierneDockLayoutAdapter.DocumentRegionOf(change.Previous, change.TargetKey) is not { } location)
+            {
+                return false;
+            }
+
+            if (FindDocument(documentId)?.Location == location)
+            {
+                return location == LierneDockLocation.Main && ReorderMainDocuments(change.Proposed);
+            }
+
+            if (!Documents.Move(documentId, location).Success)
             {
                 return false;
             }

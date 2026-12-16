@@ -508,6 +508,38 @@ internal static class LierneDockLayoutAdapter
     internal static string DocumentKey(string id) => DocumentPrefix + id;
     internal static string PanelKey(ToolWindowId id) => $"panel:{id.Value}";
 
+    internal static List<string> MainDocumentIds(DockNode? layout)
+    {
+        var ids = new List<string>();
+        if (MainNodeOf(layout) is { } main)
+        {
+            CollectMainDocuments(main, ids);
+        }
+
+        return ids;
+    }
+
+    private static void CollectMainDocuments(DockNode node, List<string> ids)
+    {
+        if (node is DockGroup group)
+        {
+            foreach (var item in group.Items)
+            {
+                if (item.Length > PrefixLength &&
+                    item.StartsWith(DocumentPrefix, StringComparison.Ordinal))
+                {
+                    ids.Add(item[PrefixLength..]);
+                }
+            }
+
+            return;
+        }
+
+        var split = (DockSplit)node;
+        CollectMainDocuments(split.First, ids);
+        CollectMainDocuments(split.Second, ids);
+    }
+
     private const int PrefixLength = 4;
     private const int PanelPrefixLength = 6;
 
