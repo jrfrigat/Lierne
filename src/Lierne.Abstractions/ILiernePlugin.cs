@@ -148,6 +148,13 @@ public interface ILiernePluginBuilder
     /// <exception cref="InvalidOperationException">The point is missing or has another contract.</exception>
     IExtensionPoint<T> GetExtensionPoint<T>(ExtensionPointId id);
 
+    /// <summary>Tries to get a declared extension point.</summary>
+    /// <typeparam name="T">The extension contract.</typeparam>
+    /// <param name="id">The stable extension point id.</param>
+    /// <param name="point">The declared extension point when it exists with the requested contract.</param>
+    /// <returns><see langword="true"/> when the point is declared with contract <typeparamref name="T"/>.</returns>
+    bool TryGetExtensionPoint<T>(ExtensionPointId id, out IExtensionPoint<T>? point);
+
     /// <summary>Declares a ribbon group.</summary>
     /// <param name="descriptor">The group descriptor.</param>
     void AddRibbonGroup(RibbonGroupDescriptor descriptor);

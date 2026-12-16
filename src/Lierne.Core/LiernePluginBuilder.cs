@@ -307,6 +307,20 @@ internal sealed class LiernePluginBuilder : ILiernePluginBuilder
     }
 
     /// <inheritdoc />
+    public bool TryGetExtensionPoint<T>(ExtensionPointId id, out IExtensionPoint<T>? point)
+    {
+        if (_extensionPoints.TryGetValue(id, out var existing) &&
+            existing.Point is IExtensionPoint<T> typed)
+        {
+            point = typed;
+            return true;
+        }
+
+        point = null;
+        return false;
+    }
+
+    /// <inheritdoc />
     public void AddRibbonGroup(RibbonGroupDescriptor descriptor) =>
         Add(_ribbonGroups, descriptor);
 
