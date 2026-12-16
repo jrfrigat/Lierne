@@ -18,6 +18,16 @@ public enum DocumentReusePolicy
     ReuseByKey
 }
 
+/// <summary>The side of the main tab strip used for new tabs and pinned tabs.</summary>
+public enum LierneTabPlacement
+{
+    /// <summary>New tabs appear after pinned tabs and pinned tabs stay at the left edge.</summary>
+    Left,
+
+    /// <summary>New tabs appear before pinned tabs and pinned tabs stay at the right edge.</summary>
+    Right
+}
+
 /// <summary>Describes one open document.</summary>
 /// <param name="Id">The stable instance id.</param>
 /// <param name="TypeId">The document type.</param>
@@ -175,6 +185,20 @@ public interface ILierneDocumentService
     /// <param name="pinned">Whether the document is pinned.</param>
     /// <returns>Whether the document exists.</returns>
     LierneResult SetPinned(string instanceId, bool pinned) => LierneResult.Ok;
+
+    /// <summary>Gets the side of the main tab strip used for new tabs and pinned tabs.</summary>
+    LierneTabPlacement NewTabPlacement => LierneTabPlacement.Right;
+
+    /// <summary>Sets the side of the main tab strip used for new tabs and pinned tabs.</summary>
+    /// <param name="placement">The placement of new and pinned document tabs.</param>
+    /// <returns>Whether the placement is valid and was applied.</returns>
+    LierneResult SetNewTabPlacement(LierneTabPlacement placement) => LierneResult.Ok;
+
+    /// <summary>Reorders the open documents by their instance ids.</summary>
+    /// <param name="instanceIds">Every open document instance id in the desired order.</param>
+    /// <returns>Whether the order names every open document exactly once.</returns>
+    LierneResult Reorder(IReadOnlyList<string> instanceIds) =>
+        LierneResult.Fail("lattice.document.order_not_supported", "The document service cannot reorder documents.");
 
     /// <summary>Stores one view state value for the document.</summary>
     /// <param name="instanceId">The document instance id.</param>

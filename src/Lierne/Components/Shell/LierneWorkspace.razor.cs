@@ -423,11 +423,11 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     private static LiernePanelState CoercePanel(LiernePanelState? saved, LiernePanelState fallback) =>
         saved is null ? fallback : saved with { Size = saved.Size is >= 120 and <= 32768 ? saved.Size : fallback.Size };
 
-    private void Refresh(bool forceLayout = false, bool rebuildFractions = false)
+    private void Refresh(bool forceLayout = false, bool rebuildFractions = false, bool reorderMain = false)
     {
         // The side-panel descriptors carry the current split presence and panel mode.
         _sideDockAttributes = null;
-        var model = BuildModel(rebuildFractions);
+        var model = BuildModel(rebuildFractions, reorderMain);
         if (forceLayout || !LierneDockLayoutAdapter.SameLayout(_canonicalLayout, model.Layout))
         {
             _layout = model.Layout;
@@ -563,7 +563,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         return true;
     }
 
-    private LierneDockModel BuildModel(bool rebuildFractions = false)
+    private LierneDockModel BuildModel(bool rebuildFractions = false, bool reorderMain = false)
     {
         ModelBuilds++;
         var placements = Panels.Placements;
@@ -600,7 +600,8 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
             placementsSorted: sortedPlacements,
             previousEntries: _entries,
             previousItems: _baseItems,
-            mainLayout: _mainLayout);
+            mainLayout: _mainLayout,
+            reorderMain: reorderMain);
     }
 
     private void SyncSelection()
@@ -1088,12 +1089,13 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
                 return;
             }
 
-            if ((change & LierneDocumentChange.Structure) != 0 ||
+            var orderChanged = (change & LierneDocumentChange.Order) != 0;
+            if ((change & LierneDocumentChange.Structure) != 0 || orderChanged ||
                 ((change & LierneDocumentChange.Tabs) != 0 && !UpdateDocumentTab(tabDocumentId)) ||
                 ((change & LierneDocumentChange.Selection) != 0 && !UpdateActiveDocument()))
             {
                 SyncSelection();
-                Refresh();
+                Refresh(reorderMain: orderChanged);
             }
             if ((change & (LierneDocumentChange.Workspace | LierneDocumentChange.Content)) != 0)
             {
@@ -1110,7 +1112,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
             }
 
             if ((change & (LierneDocumentChange.Structure | LierneDocumentChange.Tabs |
-                           LierneDocumentChange.Selection)) != 0 || headerChanged)
+                           LierneDocumentChange.Selection | LierneDocumentChange.Order)) != 0 || headerChanged)
             {
                 StateHasChanged();
             }

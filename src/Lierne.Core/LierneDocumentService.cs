@@ -15,6 +15,7 @@ public sealed class LierneDocumentService : ILierneDocumentService
     private readonly Dictionary<string, int> _indices = new(StringComparer.Ordinal);
     private long _nextId;
     private string? _activeId;
+    private LierneTabPlacement _newTabPlacement = LierneTabPlacement.Right;
 
     /// <summary>Creates the document service.</summary>
     /// <param name="catalog">The composed plugin catalog.</param>
@@ -48,6 +49,9 @@ public sealed class LierneDocumentService : ILierneDocumentService
 
     /// <inheritdoc />
     public LierneDocumentInstance? Active => _activeId is { } id ? Find(id) : null;
+
+    /// <inheritdoc />
+    public LierneTabPlacement NewTabPlacement => _newTabPlacement;
 
     /// <inheritdoc />
     public LierneResult<LierneDocumentInstance> Open(
@@ -144,10 +148,10 @@ public sealed class LierneDocumentService : ILierneDocumentService
             Key: key,
             Preview: preview);
         document = WithSelectedView(document, selected);
-        _indices.Add(document.Id, _documents.Count);
-        _documents.Add(document);
+        InsertDocument(document);
         _activeId = document.Id;
-        NotifyChanged(LierneDocumentChange.Structure | LierneDocumentChange.Workspace);
+        NotifyChanged(
+            LierneDocumentChange.Structure | LierneDocumentChange.Order | LierneDocumentChange.Workspace);
         return LierneResult<LierneDocumentInstance>.Ok(document);
     }
 
@@ -490,8 +494,130 @@ public sealed class LierneDocumentService : ILierneDocumentService
             return LierneResult.Ok;
         }
 
-        _documents[index] = document with { Pinned = pinned };
-        NotifyChanged(LierneDocumentChange.Tabs | LierneDocumentChange.Workspace, instanceId);
+        var updated = document with { Pinned = pinned };
+        if (document.Location != LierneDockLocation.Main)
+        {
+            _documents[index] = updated;
+        }
+        else
+        {
+            _documents.RemoveAt(index);
+            RebuildIndices();
+            var target = _newTabPlacement == LierneTabPlacement.Left
+                ? CountMainDocuments(pinned: true)
+                : CountMainDocuments(pinned: false);
+            InsertAtAbsolute(updated, AbsoluteMainInsertIndex(target));
+        }
+
+        NotifyChanged(
+            LierneDocumentChange.Order | LierneDocumentChange.Tabs | LierneDocumentChange.Workspace,
+            instanceId);
+        return LierneResult.Ok;
+    }
+
+    /// <inheritdoc />
+    public LierneResult SetNewTabPlacement(LierneTabPlacement placement)
+    {
+        if (!Enum.IsDefined(placement))
+        {
+            return LierneResult.Fail(
+                "lattice.document.invalid_placement",
+                "The tab placement must be Left or Right.");
+        }
+
+        if (_newTabPlacement == placement)
+        {
+            return LierneResult.Ok;
+        }
+
+        _newTabPlacement = placement;
+        var main = new List<LierneDocumentInstance>();
+        var slots = new List<int>();
+        for (var index = 0; index < _documents.Count; index++)
+        {
+            if (_documents[index].Location == LierneDockLocation.Main)
+            {
+                main.Add(_documents[index]);
+                slots.Add(index);
+            }
+        }
+
+        var ordered = new List<LierneDocumentInstance>(main.Count);
+        if (placement == LierneTabPlacement.Left)
+        {
+            ordered.AddRange(main.Where(document => document.Pinned));
+            ordered.AddRange(main.Where(document => !document.Pinned));
+        }
+        else
+        {
+            ordered.AddRange(main.Where(document => !document.Pinned));
+            ordered.AddRange(main.Where(document => document.Pinned));
+        }
+
+        var changed = false;
+        for (var index = 0; index < ordered.Count; index++)
+        {
+            if (!ReferenceEquals(_documents[slots[index]], ordered[index]))
+            {
+                _documents[slots[index]] = ordered[index];
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            RebuildIndices();
+            NotifyChanged(LierneDocumentChange.Order | LierneDocumentChange.Workspace);
+        }
+
+        return LierneResult.Ok;
+    }
+
+    /// <inheritdoc />
+    public LierneResult Reorder(IReadOnlyList<string> instanceIds)
+    {
+        ArgumentNullException.ThrowIfNull(instanceIds);
+        if (instanceIds.Count != _documents.Count)
+        {
+            return LierneResult.Fail(
+                "lattice.document.invalid_order",
+                "The document order must list every open document exactly once.");
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var reordered = new List<LierneDocumentInstance>(_documents.Count);
+        for (var index = 0; index < instanceIds.Count; index++)
+        {
+            var id = instanceIds[index];
+            if (string.IsNullOrEmpty(id) || !seen.Add(id) || IndexOf(id) < 0)
+            {
+                return LierneResult.Fail(
+                    "lattice.document.invalid_order",
+                    "The document order must list every open document exactly once.");
+            }
+
+            reordered.Add(_documents[IndexOf(id)]);
+        }
+
+        var changed = false;
+        for (var index = 0; index < reordered.Count; index++)
+        {
+            if (!ReferenceEquals(_documents[index], reordered[index]))
+            {
+                changed = true;
+                break;
+            }
+        }
+
+        if (!changed)
+        {
+            return LierneResult.Ok;
+        }
+
+        _documents.Clear();
+        _documents.AddRange(reordered);
+        RebuildIndices();
+        NotifyChanged(LierneDocumentChange.Order | LierneDocumentChange.Workspace);
         return LierneResult.Ok;
     }
 
@@ -736,6 +862,71 @@ public sealed class LierneDocumentService : ILierneDocumentService
             sequence is > 0 and < long.MaxValue;
     }
 
+    private void InsertDocument(LierneDocumentInstance document)
+    {
+        if (document.Location != LierneDockLocation.Main)
+        {
+            InsertAtAbsolute(document, _documents.Count);
+            return;
+        }
+
+        var target = _newTabPlacement == LierneTabPlacement.Left
+            ? CountMainDocuments(pinned: true)
+            : CountMainDocuments(pinned: false);
+        InsertAtAbsolute(document, AbsoluteMainInsertIndex(target));
+    }
+
+    private int AbsoluteMainInsertIndex(int targetMainIndex)
+    {
+        var seen = 0;
+        for (var index = 0; index < _documents.Count; index++)
+        {
+            if (_documents[index].Location != LierneDockLocation.Main)
+            {
+                continue;
+            }
+
+            if (seen == targetMainIndex)
+            {
+                return index;
+            }
+
+            seen++;
+        }
+
+        return _documents.Count;
+    }
+
+    private int CountMainDocuments(bool pinned)
+    {
+        var count = 0;
+        for (var index = 0; index < _documents.Count; index++)
+        {
+            var document = _documents[index];
+            if (document.Location == LierneDockLocation.Main && document.Pinned == pinned)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private void InsertAtAbsolute(LierneDocumentInstance document, int index)
+    {
+        _documents.Insert(Math.Clamp(index, 0, _documents.Count), document);
+        RebuildIndices();
+    }
+
+    private void RebuildIndices()
+    {
+        _indices.Clear();
+        for (var index = 0; index < _documents.Count; index++)
+        {
+            _indices[_documents[index].Id] = index;
+        }
+    }
+
     private int IndexOf(string instanceId) =>
         instanceId is not null && _indices.TryGetValue(instanceId, out var index) ? index : -1;
 
@@ -755,5 +946,6 @@ internal enum LierneDocumentChange
     Workspace = 4,
     Content = 8,
     Structure = 16,
-    Dirty = 32
+    Dirty = 32,
+    Order = 64
 }

@@ -886,7 +886,7 @@ public sealed class LierneShellRenderTests
         var documents = provider.GetRequiredService<ILierneDocumentService>();
         var type = new DocumentTypeId("app.document");
         var document = documents.Open(type).Data!;
-        documents.Open(type);
+        var second = documents.Open(type).Data!;
         await using var renderer = new InteractiveRenderer(provider);
 
         await renderer.Dispatcher.InvokeAsync(async () =>
@@ -899,7 +899,7 @@ public sealed class LierneShellRenderTests
             var original = Assert.Single(items, item => item.Key == key);
 
             Assert.True(documents.SetStatusIcon(document.Id, "connected", "#abcdef").Success);
-            Assert.True(documents.SetPinned(document.Id, true).Success);
+            Assert.True(documents.SetPinned(second.Id, true).Success);
             Assert.Same(items, workspace.Items);
 
             Assert.True(documents.SetTitle(document.Id, StringKey.Literal("Updated tab")).Success);

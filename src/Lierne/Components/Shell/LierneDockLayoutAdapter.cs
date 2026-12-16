@@ -55,7 +55,8 @@ internal static class LierneDockLayoutAdapter
         bool placementsSorted = false,
         IReadOnlyDictionary<string, LierneDockEntry>? previousEntries = null,
         IReadOnlyList<DockItem>? previousItems = null,
-        DockNode? mainLayout = null)
+        DockNode? mainLayout = null,
+        bool reorderMain = false)
     {
         var visible = new HashSet<ToolWindowId>();
         for (var index = 0; index < tools.Count; index++)
@@ -164,7 +165,8 @@ internal static class LierneDockLayoutAdapter
             mainLayout,
             documentKeys.GetValueOrDefault(LierneDockLocation.Main),
             SelectedDocument(LierneDockLocation.Main),
-            hasStart ? StartKey : null);
+            hasStart ? StartKey : null,
+            reorderMain);
         var left = BuildRegion(LierneToolRegion.Left, documentKeys, panelKeys, panelStates,
             SelectedDocument(LierneDockLocation.Left));
         var right = BuildRegion(LierneToolRegion.Right, documentKeys, panelKeys, panelStates,
@@ -246,7 +248,8 @@ internal static class LierneDockLayoutAdapter
         DockNode? previous,
         List<string>? documentKeys,
         string? selectedDocument,
-        string? startKey)
+        string? startKey,
+        bool reorderMain = false)
     {
         if (documentKeys is not { Count: > 0 })
         {
@@ -284,7 +287,41 @@ internal static class LierneDockLayoutAdapter
             return new DockGroup("group:main", []);
         }
 
+        if (reorderMain)
+        {
+            var rank = new Dictionary<string, int>(documentKeys.Count, StringComparer.Ordinal);
+            for (var index = 0; index < documentKeys.Count; index++)
+            {
+                rank[documentKeys[index]] = index;
+            }
+
+            reconciled = ReorderMainGroups(reconciled, rank);
+        }
+
         return SelectMainDocument(reconciled, selectedDocument);
+    }
+
+    private static DockNode ReorderMainGroups(DockNode node, IReadOnlyDictionary<string, int> rank)
+    {
+        if (node is DockGroup group)
+        {
+            if (group.Items.Length < 2)
+            {
+                return group;
+            }
+
+            var ordered = group.Items
+                .OrderBy(item => rank.TryGetValue(item, out var position) ? position : int.MaxValue)
+                .ToImmutableArray();
+            return ordered.SequenceEqual(group.Items) ? group : group with { Items = ordered };
+        }
+
+        var split = (DockSplit)node;
+        var first = ReorderMainGroups(split.First, rank);
+        var second = ReorderMainGroups(split.Second, rank);
+        return ReferenceEquals(first, split.First) && ReferenceEquals(second, split.Second)
+            ? split
+            : split with { First = first, Second = second };
     }
 
     private static DockNode? ReconcileMain(
