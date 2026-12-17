@@ -2,6 +2,12 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.8.2
+
+### Changed
+
+- Lierne now requires Flare 0.73.2 or later. Update any Flare packages pinned to earlier versions in the host. Flare 0.73.2 lets `FlareDataGrid` select all loaded filtered cells with Ctrl+A and copy a range with column titles using Ctrl+Shift+C (Ctrl+C still copies without titles), makes grid select, copy and paste shortcuts work across keyboard layouts and leave text editors alone, and copies an HTML table alongside the unchanged tab-separated text when supported. `DataGridColumn` and `FlareColumn` gained `ExcludeFromCellSelection`, and the new `IDataGridJsService.InitShortcutsAsync` and `IFlareClipboard.CopyHtmlAsync` members have default implementations, so existing implementations keep compiling.
+
 ## 0.8.1
 
 ### Added
