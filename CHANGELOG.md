@@ -2,6 +2,12 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.8.4
+
+### Fixed
+
+- The options document now stays open across restarts: Lierne restores it with the workspace like other persisted documents.
+
 ## 0.8.3
 
 ### Added

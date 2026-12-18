@@ -9,8 +9,8 @@
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
-    <Version>0.8.3</Version>
-    <VersionPrefix>0.8.3</VersionPrefix>
+    <Version>0.8.4</Version>
+    <VersionPrefix>0.8.4</VersionPrefix>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
