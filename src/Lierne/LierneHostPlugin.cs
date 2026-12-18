@@ -75,7 +75,7 @@ public sealed class LierneHostPlugin : ILiernePlugin
             new StringKey("lattice", "options"),
             "settings",
             typeof(LierneOptionsDocument),
-            Persistent: false));
+            Persistent: true));
         builder.AddCommand(
             new CommandDescriptor(
                 OpenOptionsCommand,
