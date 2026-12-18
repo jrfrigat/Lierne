@@ -497,7 +497,12 @@ resourceManager))`. Строки живут в embedded `.resx`: нейтрал�
   `Size/Pinned/Collapsed/ToolKey` нижнего региона входит в `LierneWorkspaceLayout.Bottom`;
 - drag, split, reorder, resize и закрытие приходят как `DockLayoutChange`; workspace
   переводит их в `ILierneDocumentService`, `IPanelService` и `ILierneToolWindowService`,
-  сохраняет принятую топологию сессии и записывает workspace;
+  сохраняет принятую топологию сессии и записывает workspace; перед закрытием документа
+  workspace асинхронно опрашивает зарегистрированные `ILierneDocumentCloseGuard` как через
+  кнопку закрытия вкладки и боковой панели, так и через `DockAction.Close`, возврат `false`
+  оставляет документ открытым, повторные запросы во время ожидания игнорируются, а если guard
+  изменил раскладку, например активировал другой документ, запрошенный документ всё равно
+  закрывается по актуальному состоянию;
 - закреплённые документы основной области группируются на стороне
   `ILierneDocumentService.NewTabPlacement` (`LierneTabPlacement.Left` - в начале полосы,
   `Right` - в конце, по умолчанию `Right`): новые документы вставляются на этой стороне,

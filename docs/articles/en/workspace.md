@@ -108,6 +108,22 @@ Dragging a tab within the main area syncs the document order through
 returns `lattice.document.invalid_order` otherwise. Moving a tab across the pinned boundary of the
 main area is refused for the current placement.
 
+## Ask before closing a document
+
+Register one or more `ILierneDocumentCloseGuard` implementations to confirm closing a document, for
+example when it has unsaved changes. Lierne awaits the guards before closing a document from the tab
+close button, the tab context menu, a middle click, a side panel close action or any other dock
+close action; returning `false` keeps the document open. While a guard is pending, repeated close
+requests for the same document are ignored. If a guard prompt changes the workspace layout, for
+example by activating another document, the requested document still closes.
+
+```csharp
+using Lierne;
+using Microsoft.Extensions.DependencyInjection;
+
+services.AddScoped<ILierneDocumentCloseGuard, UnsavedChangesCloseGuard>();
+```
+
 ## Collapse the tool regions
 
 Set `EnableSidePanels` to pin, collapse and overlay the left and right regions. Set

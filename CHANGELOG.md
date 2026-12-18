@@ -2,6 +2,12 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.8.3
+
+### Added
+
+- Ask before closing a document with `ILierneDocumentCloseGuard`. Register one or more guards in the host; Lierne awaits them before closing a document from the tab close button, the tab context menu, a middle click, the side panel close action or any other dock close action, and a guard returning `false` keeps the document open. Repeated close requests while a guard is pending are ignored, and the close still finishes when a guard prompt changes the dock layout, for example by activating another document.
+
 ## 0.8.2
 
 ### Changed
