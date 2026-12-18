@@ -315,18 +315,18 @@ public partial class LierneWorkspace
             Variant = tabs.CollapsedVariant,
             Rotation = tabs.Rotation,
             CanClose = active?.CanClose == true,
-            Close = EventCallback.Factory.Create(this, () => CloseGroupActive(group))
+            Close = EventCallback.Factory.Create(this, () => CloseGroupActiveAsync(group))
         };
     }
 
-    private void CloseGroupActive(DockGroup group)
+    private async Task CloseGroupActiveAsync(DockGroup group)
     {
         if (_disposed || group.ActiveKey is not { } key || Entry(key) is not { } entry)
         {
             return;
         }
 
-        CloseItem(_items[entry.ItemIndex]);
+        await CloseItemAsync(_items[entry.ItemIndex]);
     }
 
     private void ToggleSidePin(LierneToolRegion region)

@@ -64,6 +64,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     private double _viewportHeight;
     private IReadOnlyDictionary<string, double>? _restoredFractions;
     private HashSet<string> _visibleTools = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _closingDocuments = new(StringComparer.Ordinal);
     private bool _workspaceReady = true;
     private bool _applying;
     private bool _detailedDocumentChanges;
@@ -81,6 +82,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     [Inject] private LierneNotificationService Notifications { get; set; } = default!;
     [Inject] private ILierneIconResolver Icons { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
+    [Inject] private IEnumerable<ILierneDocumentCloseGuard> CloseGuards { get; set; } = [];
 
     /// <summary>Gets or sets the content shown when no document is open.</summary>
     [Parameter]
@@ -823,14 +825,37 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 
     internal int ModelBuilds { get; private set; }
 
-    internal Task ApplyChangeAsync(DockLayoutChange change)
+    internal async Task ApplyChangeAsync(DockLayoutChange change)
     {
-        if (_disposed || !ReferenceEquals(change.Previous, _layout) ||
-            (change.Action != DockAction.Activate && ReferenceEquals(change.Previous, change.Proposed)) ||
-            !CanRequest(change.Action, change.ItemKey, change.TargetKey) ||
-            !IsAllowedMainMove(change))
+        if (!CanApplyChange(change))
         {
-            return Task.CompletedTask;
+            return;
+        }
+
+        if (change.Action == DockAction.Close && change.ItemKey is { } closeKey &&
+            Entry(closeKey)?.Document is { } closing)
+        {
+            if (!await CanCloseDocumentAsync(closing) || _disposed)
+            {
+                return;
+            }
+
+            if (!ReferenceEquals(change.Previous, _layout))
+            {
+                // Saving from the prompt can switch the active document, which updates the layout.
+                // The original proposal is stale then; close the document and let its change refresh.
+                if (FindDocument(closing.Id) is not null)
+                {
+                    Documents.Close(closing.Id);
+                }
+
+                return;
+            }
+        }
+
+        if (!CanApplyChange(change))
+        {
+            return;
         }
 
         _applying = true;
@@ -853,7 +878,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 
         if (!changed && !IsSessionChange(change))
         {
-            return Task.CompletedTask;
+            return;
         }
 
         if (_detailedDocumentChanges && change.Action == DockAction.Activate && change.ItemKey is { } key)
@@ -868,7 +893,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
                 _canonicalLayout = canonical;
                 _mainLayout = LierneDockLayoutAdapter.MainNodeOf(_layout);
                 SaveWorkspace();
-                return Task.CompletedTask;
+                return;
             }
         }
 
@@ -886,8 +911,37 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         {
             SaveWorkspace();
         }
+    }
 
-        return Task.CompletedTask;
+    private bool CanApplyChange(DockLayoutChange change) =>
+        !_disposed && ReferenceEquals(change.Previous, _layout) &&
+        (change.Action == DockAction.Activate || !ReferenceEquals(change.Previous, change.Proposed)) &&
+        CanRequest(change.Action, change.ItemKey, change.TargetKey) &&
+        IsAllowedMainMove(change);
+
+    private async Task<bool> CanCloseDocumentAsync(LierneDocumentInstance document)
+    {
+        if (!_closingDocuments.Add(document.Id))
+        {
+            return false;
+        }
+
+        try
+        {
+            foreach (var guard in CloseGuards)
+            {
+                if (!await guard.CanCloseAsync(document).ConfigureAwait(true))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+        finally
+        {
+            _closingDocuments.Remove(document.Id);
+        }
     }
 
     private bool IsSessionChange(DockLayoutChange change) => change.Action switch
@@ -960,7 +1014,7 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 
     // A tab closes whatever it represents: a document is closed, a tool window is hidden back to
     // its rail, which is what the dock's own close action does for a panel.
-    private void CloseItem(DockItem item)
+    private async Task CloseItemAsync(DockItem item)
     {
         if (_disposed)
         {
@@ -970,7 +1024,11 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         switch (Entry(item.Key))
         {
             case { Document: { } document }:
-                Documents.Close(document.Id);
+                if (await CanCloseDocumentAsync(document) && !_disposed)
+                {
+                    Documents.Close(document.Id);
+                }
+
                 break;
 
             case { Panel: { } panel }:

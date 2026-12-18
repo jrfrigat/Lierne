@@ -81,6 +81,16 @@ public sealed record LierneDocumentInstance(
     public IReadOnlySet<DocumentViewId>? OpenedAdditionalViews { get; init; }
 }
 
+/// <summary>Decides whether a document may close, allowing the host to confirm unsaved changes.</summary>
+public interface ILierneDocumentCloseGuard
+{
+    /// <summary>Checks whether the document can be closed.</summary>
+    /// <param name="document">The document that is about to close.</param>
+    /// <param name="cancellationToken">A token that cancels the check.</param>
+    /// <returns><see langword="true"/> to allow the close; <see langword="false"/> to keep the document open.</returns>
+    Task<bool> CanCloseAsync(LierneDocumentInstance document, CancellationToken cancellationToken = default);
+}
+
 /// <summary>Owns the open documents of one host scope.</summary>
 public interface ILierneDocumentService
 {
