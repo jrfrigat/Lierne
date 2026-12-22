@@ -1092,7 +1092,7 @@ public sealed class LierneShellRenderTests
         var html = await RenderAsync(provider);
 
         Assert.Contains("flare-tabs--vertical", html, StringComparison.Ordinal);
-        Assert.Contains("flare-tabs--text", html, StringComparison.Ordinal);
+        Assert.Contains("flare-tabs--text-indicator", html, StringComparison.Ordinal);
         Assert.Contains("flare-tabs--rotated", html, StringComparison.Ordinal);
     }
 
@@ -1733,7 +1733,7 @@ public sealed class LierneShellRenderTests
                 ViewLayout = new DocumentViewTabsLayout([Summary])
                 {
                     Placement = DocumentViewTabPlacement.Left,
-                    Variant = DocumentViewTabVariant.Text,
+                    Variant = DocumentViewTabVariant.TextIndicator,
                     Rotation = DocumentViewTabRotation.Rotate90,
                     ShowAdditionalViewsMenu = true
                 }

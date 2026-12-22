@@ -65,6 +65,7 @@ public partial class LierneDocumentViewLayoutHost
         DocumentViewTabVariant.Primary => TabsVariant.Primary,
         DocumentViewTabVariant.Secondary => TabsVariant.Secondary,
         DocumentViewTabVariant.Text => TabsVariant.Text,
+        DocumentViewTabVariant.TextIndicator => TabsVariant.TextIndicator,
         DocumentViewTabVariant.Tonal => TabsVariant.Tonal,
         DocumentViewTabVariant.Filled => TabsVariant.Filled,
         DocumentViewTabVariant.Outlined => TabsVariant.Outlined,

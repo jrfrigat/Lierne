@@ -44,6 +44,9 @@ public enum DocumentViewTabVariant
     /// <summary>No persistent indicator; the active tab is colour and weight only.</summary>
     Text,
 
+    /// <summary>A thin outer-edge indicator: neutral at rest, hover preview and primary active line.</summary>
+    TextIndicator,
+
     /// <summary>A soft tonal pill behind the active tab.</summary>
     Tonal,
 
