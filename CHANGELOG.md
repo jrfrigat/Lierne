@@ -2,6 +2,16 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.8.5
+
+### Added
+
+- `DocumentViewTabVariant.TextIndicator` renders document view tabs with a thin outer-edge indicator, neutral at rest and using the theme's hover and active indicator colors in every placement.
+
+### Changed
+
+- Lierne now requires Flare 0.73.7 or later. Update any Flare packages pinned to earlier versions in the host. Flare 0.73.7 fixes `TextIndicator` tabs and collapsed dock rails, lets a negative `ActiveIndex` leave a `BarOnly` `FlareTabs` with no selected tab, and adds `TabsTokens.HoverIndicatorColor` and optional `DialogTokens.MinHeight`. Across 0.73.3-0.73.7, Flare also moves `FlareTabs` and `FlareToolbar` reordering to its shared drag-and-drop model, adds dialog layout and toolbar sizing tokens, and fixes DataGrid column ordering and descriptor rerenders.
+
 ## 0.8.4
 
 ### Fixed
