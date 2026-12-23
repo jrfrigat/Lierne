@@ -489,9 +489,11 @@ resourceManager))`. Строки живут в embedded `.resx`: нейтрал�
   `DefaultBottomRail`), `BottomRailItems` собирает её вкладки, включая хост-поверхность. По
   умолчанию (`BottomFullWidth`) нижний split охватывает всю ширину окна под боковыми split, поэтому
   боковые полосы заканчиваются над ним; `LierneDockLayout.BottomBetweenSides` вкладывает его в
-  центральную колонку. `LierneDockOptions` задаёт раскладку и вкладки каждой панели: `GroupTabs`
-  передаёт в Flare размещение, вариант закреплённых вкладок и поворот, а контекст полосы -
-  `Placement`, `Variant` свёрнутого состояния и `Rotation`. Выбор вкладки из полосы выбирает
+  центральную колонку. `LierneDockOptions` задаёт раскладку, вкладки панелей и основных групп
+  документов: `Documents` передаёт placement, variant, rotation и `IconSize` для всех main-групп, а
+  `LiernePanelTabsOptions` - placement, варианты pinned/rail, rotation и необязательный `IconSize`
+  tool-регионов. `GroupTabs` передаёт эти значения в Flare, а контекст полосы - `Placement`,
+  `Variant` свёрнутого состояния и `Rotation`. Выбор вкладки из полосы выбирает
   элемент в layout, сохраняет `Pinned` и раскрывает док; пока док не закреплён, его собственная
   полоса вкладок скрыта (`ShowGroupTabs`), и переключение идёт через нижнюю полосу. Состояние
   `Size/Pinned/Collapsed/ToolKey` нижнего региона входит в `LierneWorkspaceLayout.Bottom`;
@@ -515,8 +517,9 @@ resourceManager))`. Строки живут в embedded `.resx`: нейтрал�
   если views не объявлены; объявленный `DocumentDescriptor.ViewLayout` заменяет одну полосу
   группами вкладок и split'ами `FlareSplitPane` с прозрачным разделителем и сохранённой долей.
   Группы и панели заполняют высоту документа (`FillHeight` и обёртки `FlareStack`), поэтому
-  редактор и таблицы получают definite height. Шаблон вкладки workspace учитывает `DocumentHeaderContent` хоста, а preview и
-  pin отмечаются маркерами состояния.
+  редактор и таблицы получают definite height. Шаблон вкладки workspace учитывает
+  `DocumentHeaderContent` хоста и передаёт в него `IsActive` выбранной вкладки своей dock-группы и
+  `IsPinned`, а preview и pin отмечаются маркерами состояния.
 
 `LierneCommandBar` проецирует `CommandPlacementDescriptor` на меню, риббон и тулбар.
 `LierneCommandMenuItem`, `LierneCommandButton` и `LierneCommandToolbarButton` читают

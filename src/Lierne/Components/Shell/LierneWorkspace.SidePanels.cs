@@ -12,7 +12,7 @@ public partial class LierneWorkspace
     [Parameter]
     public bool EnableSidePanels { get; set; }
 
-    /// <summary>Configures the layout and tab presentation of each dock panel.</summary>
+    /// <summary>Configures the dock layout and tab presentation of the main document groups and tool panels.</summary>
     [Parameter]
     public LierneDockOptions? DockOptions { get; set; }
 
@@ -215,15 +215,26 @@ public partial class LierneWorkspace
 
     private DockGroupTabs GroupTabsFor(DockGroup group)
     {
-        // Only the three tool regions follow DockOptions; document groups of the center keep Flare's
-        // default top strip.
+        var dockOptions = DockOptions ?? LierneDockOptions.Default;
+        if (LierneDockLayoutAdapter.DocumentRegionOf(_layout, group.Key) == LierneDockLocation.Main)
+        {
+            var options = dockOptions.ForDocuments();
+            return new DockGroupTabs(options.Placement, options.Variant, options.Rotation)
+            {
+                IconSize = options.IconSize
+            };
+        }
+
         if (LierneDockLayoutAdapter.ToolRegionOf(_layout, group.Key) is not { } region)
         {
             return new DockGroupTabs();
         }
 
-        var options = DockOptionsFor(region);
-        return new DockGroupTabs(options.Placement, options.PinnedVariant, options.Rotation);
+        var panelOptions = dockOptions.ForRegion(region);
+        return new DockGroupTabs(panelOptions.Placement, panelOptions.PinnedVariant, panelOptions.Rotation)
+        {
+            IconSize = panelOptions.IconSize
+        };
     }
 
     private LiernePanelTabsOptions DockOptionsFor(LierneToolRegion region) =>

@@ -250,6 +250,84 @@ public sealed class LierneShellRenderTests
     }
 
     [Fact]
+    public void DefaultMainDocumentTabsKeepFlareDefaults()
+    {
+        var options = LierneDockOptions.Default.ForDocuments();
+
+        Assert.Equal(TabsPlacement.Top, options.Placement);
+        Assert.Equal(TabsVariant.Default, options.Variant);
+        Assert.Equal(TabLabelRotation.None, options.Rotation);
+        Assert.Null(options.IconSize);
+    }
+
+    [Fact]
+    public async Task MainDocumentGroupsUseConfiguredTabsAndIconSize()
+    {
+        await using var provider = BuildProvider();
+        var documents = provider.GetRequiredService<ILierneDocumentService>();
+        var document = documents.Open(new DocumentTypeId("app.document")).Data!;
+        var documentTabs = new LierneDocumentTabsOptions(
+            TabsPlacement.Left, TabsVariant.Outlined, TabLabelRotation.Rotate90)
+        {
+            IconSize = "0.875rem"
+        };
+        var leftTabs = new LiernePanelTabsOptions(
+            TabsPlacement.Right, TabsVariant.Underline, TabsVariant.Text, TabLabelRotation.Rotate270)
+        {
+            IconSize = "1rem"
+        };
+        var bottomTabs = new LiernePanelTabsOptions(
+            TabsPlacement.Top, TabsVariant.Filled, TabsVariant.Text, TabLabelRotation.Rotate180)
+        {
+            IconSize = "0.75rem"
+        };
+        var options = new LierneDockOptions(Left: leftTabs, Bottom: bottomTabs)
+        {
+            Documents = documentTabs
+        };
+        await using var renderer = new InteractiveRenderer(provider);
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartWorkspaceAsync(new Dictionary<string, object?>
+            {
+                [nameof(LierneWorkspace.EnableSidePanels)] = true,
+                [nameof(LierneWorkspace.EnableBottomPanel)] = true,
+                [nameof(LierneWorkspace.DockOptions)] = options,
+                [nameof(LierneWorkspace.BottomPanel)] =
+                    (RenderFragment)(builder => builder.AddContent(0, "bottom"))
+            });
+            var workspace = renderer.GetRootWorkspace();
+            var dock = renderer.GetDockWorkspace();
+            Assert.NotNull(dock.GroupTabs);
+
+            var mainGroup = FindGroup(workspace.Layout, LierneDockLayoutAdapter.DocumentKey(document.Id));
+            var mainTabs = dock.GroupTabs!(mainGroup);
+            Assert.Equal(TabsPlacement.Left, mainTabs.Placement);
+            Assert.Equal(TabsVariant.Outlined, mainTabs.Variant);
+            Assert.Equal(TabLabelRotation.Rotate90, mainTabs.Rotation);
+            Assert.Equal("0.875rem", mainTabs.IconSize);
+
+            var toolKey = LierneDockLayoutAdapter.PanelKey(new ToolWindowId("app.explorer"));
+            var toolGroup = FindGroup(workspace.Layout, toolKey);
+            var configuredToolTabs = dock.GroupTabs(toolGroup);
+            Assert.Equal(TabsPlacement.Right, configuredToolTabs.Placement);
+            Assert.Equal(TabsVariant.Underline, configuredToolTabs.Variant);
+            Assert.Equal(TabLabelRotation.Rotate270, configuredToolTabs.Rotation);
+            Assert.Equal("1rem", configuredToolTabs.IconSize);
+
+            var bottomGroup = FindGroup(workspace.Layout, LierneDockLayoutAdapter.BottomKey);
+            var configuredBottomTabs = dock.GroupTabs(bottomGroup);
+            Assert.Equal(TabsPlacement.Top, configuredBottomTabs.Placement);
+            Assert.Equal(TabsVariant.Filled, configuredBottomTabs.Variant);
+            Assert.Equal(TabLabelRotation.Rotate180, configuredBottomTabs.Rotation);
+            Assert.Equal("0.75rem", configuredBottomTabs.IconSize);
+            Assert.Same(LiernePanelTabsOptions.Default, options.ForRegion(LierneToolRegion.Right));
+            Assert.Same(documentTabs, options.ForDocuments());
+        });
+    }
+
+    [Fact]
     public async Task HidesTheBottomDockBehindItsRailWhenItStartsCollapsed()
     {
         var tool = new ToolWindowId("app.bottom");
@@ -660,6 +738,77 @@ public sealed class LierneShellRenderTests
             Assert.True(documents.MarkSaved(document.Id, version).Success);
             probe = renderer.FindComponent<DirtyHeaderProbe>();
             Assert.False(probe!.Context.Document.Dirty);
+        });
+    }
+
+    [Fact]
+    public async Task AHostHeaderSeesDocumentActivationAndPinState()
+    {
+        await using var provider = BuildProvider();
+        var documents = provider.GetRequiredService<ILierneDocumentService>();
+        var type = new DocumentTypeId("app.document");
+        var first = documents.Open(type).Data!;
+        var second = documents.Open(type).Data!;
+        RenderFragment<LierneDocumentHeaderContext> header = context => builder =>
+        {
+            builder.OpenComponent<HeaderStateProbe>(0);
+            builder.AddAttribute(1, nameof(HeaderStateProbe.Context), context);
+            builder.CloseComponent();
+        };
+        await using var renderer = new InteractiveRenderer(provider);
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartShellAsync(new Dictionary<string, object?>
+            {
+                [nameof(LierneShell.DocumentHeaderContent)] = header
+            });
+            var contexts = renderer.FindComponents<HeaderStateProbe>()
+                .ToDictionary(probe => probe.Context.Document.Id, probe => probe.Context);
+            Assert.Equal(2, contexts.Count);
+            Assert.False(contexts[first.Id].IsActive);
+            Assert.True(contexts[second.Id].IsActive);
+            Assert.All(contexts.Values, context => Assert.False(context.IsPinned));
+
+            Assert.True(documents.Activate(first.Id).Success);
+            await Task.Yield();
+            contexts = renderer.FindComponents<HeaderStateProbe>()
+                .ToDictionary(probe => probe.Context.Document.Id, probe => probe.Context);
+            Assert.True(contexts[first.Id].IsActive);
+            Assert.False(contexts[second.Id].IsActive);
+
+            var workspace = renderer.GetWorkspace();
+            var secondKey = LierneDockLayoutAdapter.DocumentKey(second.Id);
+            var group = FindGroup(workspace.Layout, secondKey);
+            var proposed = LierneDockLayoutAdapter.SelectItem(workspace.Layout, secondKey);
+            Assert.NotNull(proposed);
+            var activation = EventCallback.Factory.Create(
+                workspace,
+                () => workspace.ApplyChangeAsync(new(
+                    DockAction.Activate, secondKey, group.Key, workspace.Layout, proposed!)));
+            await activation.InvokeAsync();
+            await Task.Yield();
+            contexts = renderer.FindComponents<HeaderStateProbe>()
+                .ToDictionary(probe => probe.Context.Document.Id, probe => probe.Context);
+            Assert.False(contexts[first.Id].IsActive);
+            Assert.True(contexts[second.Id].IsActive);
+
+            Assert.True(documents.SetPinned(first.Id, true).Success);
+            await Task.Yield();
+            contexts = renderer.FindComponents<HeaderStateProbe>()
+                .ToDictionary(probe => probe.Context.Document.Id, probe => probe.Context);
+            Assert.False(contexts[first.Id].IsActive);
+            Assert.True(contexts[second.Id].IsActive);
+            Assert.True(contexts[first.Id].IsPinned);
+            Assert.False(contexts[second.Id].IsPinned);
+
+            Assert.True(documents.SetPinned(first.Id, false).Success);
+            await Task.Yield();
+            contexts = renderer.FindComponents<HeaderStateProbe>()
+                .ToDictionary(probe => probe.Context.Document.Id, probe => probe.Context);
+            Assert.False(contexts[first.Id].IsActive);
+            Assert.True(contexts[second.Id].IsActive);
+            Assert.False(contexts[first.Id].IsPinned);
         });
     }
 
@@ -1597,6 +1746,21 @@ public sealed class LierneShellRenderTests
 
         protected override void BuildRenderTree(RenderTreeBuilder builder) =>
             builder.AddContent(0, Context.Document.Dirty ? "dirty-tab" : "saved-tab");
+    }
+
+    public sealed class HeaderStateProbe : ComponentBase
+    {
+        [Parameter] public LierneDocumentHeaderContext Context { get; set; }
+
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            builder.OpenElement(0, "span");
+            builder.AddAttribute(
+                1,
+                "data-header-state",
+                $"{Context.Document.Id}|{Context.IsActive}|{Context.IsPinned}");
+            builder.CloseElement();
+        }
     }
 
     public sealed class TestDocumentComponent : LierneDocumentComponent

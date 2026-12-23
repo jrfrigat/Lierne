@@ -60,7 +60,7 @@ public partial class LierneShell : IDisposable
     [Parameter]
     public bool EnableSidePanels { get; set; }
 
-    /// <summary>Configures the layout and tab presentation of each dock panel.</summary>
+    /// <summary>Configures the dock layout and tab presentation of the main document groups and tool panels.</summary>
     [Parameter]
     public LierneDockOptions? DockOptions { get; set; }
 

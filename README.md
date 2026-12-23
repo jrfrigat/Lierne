@@ -24,6 +24,9 @@ IDE, is its first consumer.
   shortcuts. Add localized strings and settings alongside the features that use them.
 - **Restore the workspace.** Register browser or file storage to save user preferences, panel
   layout and eligible documents.
+- **Configure the workspace.** Set the dock layout, tab presentation and per-group icon sizes for
+  main document groups and tool regions. Header templates receive whether each tab is active and
+  pinned.
 
 ## Install
 

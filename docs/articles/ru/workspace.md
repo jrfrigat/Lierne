@@ -48,8 +48,11 @@
 ## Настройте вкладки документов
 
 Задайте один шаблон `DocumentHeaderContent` для центра, левой и правой областей. Шаблон
-получает текущий документ и локализованный заголовок. Рядом с заголовком можно показать
-состояние или категорию из приложения. Вкладка сохраняет доступное имя и элементы управления.
+получает текущий документ, локализованный заголовок и состояние вкладки через `IsActive` и
+`IsPinned`. `IsActive` истинно для выбранной вкладки в её группе дока, а `IsPinned` совпадает с
+`Document.Pinned`. Lierne обновляет заголовок при смене активности и закрепления, поэтому
+оформлению хоста не нужны CSS-селекторы дока. Вкладка сохраняет доступное имя и элементы
+управления.
 
 ```razor
 @using Flare.Components
@@ -58,8 +61,11 @@
 
 <LierneShell>
     <DocumentHeaderContent Context="tab">
-        <FlareIconView Value="@FlareIcons.PushPin" />
-        @tab.Title
+        @if (tab.IsPinned)
+        {
+            <FlareIconView Value="@FlareIcons.PushPin" />
+        }
+        <span class="@(tab.IsActive ? "active-document" : null)">@tab.Title</span>
     </DocumentHeaderContent>
 </LierneShell>
 ```
@@ -144,7 +150,13 @@ services.AddScoped<ILierneDocumentCloseGuard, UnsavedChangesCloseGuard>();
         LierneDockLayout.BottomFullWidth,
         new LiernePanelTabsOptions(TabsPlacement.Bottom),
         new LiernePanelTabsOptions(TabsPlacement.Bottom),
-        new LiernePanelTabsOptions(TabsPlacement.Bottom));
+        new LiernePanelTabsOptions(TabsPlacement.Bottom))
+    {
+        Documents = new LierneDocumentTabsOptions(TabsPlacement.Top, TabsVariant.Outlined)
+        {
+            IconSize = "0.875rem"
+        }
+    };
 }
 
 <LierneShell EnableSidePanels
@@ -160,9 +172,14 @@ services.AddScoped<ILierneDocumentCloseGuard, UnsavedChangesCloseGuard>();
 появляются только у закреплённого дока). `DockOptions` настраивает каждую панель отдельно:
 `LierneDockLayout` выбирает, занимает ли нижний док всю ширину или находится между боковыми
 доками, а `LiernePanelTabsOptions` для `Left`, `Right` и `Bottom` задаёт размещение закреплённой
-полосы (`TabsPlacement`), варианты закреплённой полосы и свёрнутого rail (`TabsVariant`) и
-поворот подписей (`TabLabelRotation`). Контекст rail-шаблона отдаёт `Placement`, `Variant` и
-`Rotation`. `BottomPanelCaption` заменяет заголовок по умолчанию,
+полосы (`TabsPlacement`), варианты закреплённой полосы и свёрнутого rail (`TabsVariant`),
+поворот подписей (`TabLabelRotation`) и необязательный `IconSize` раскрытой группы инструментов.
+Свойство `Documents` задаёт каждую основную группу документов, включая группы после разделения
+основной области, через `LierneDocumentTabsOptions.Placement`, `Variant`, `Rotation` и
+`IconSize`. Если `Documents` не задан, основные группы сохраняют верхнее размещение Flare,
+вариант по умолчанию, нулевой поворот и отсутствие переопределения размера иконок.
+`IconSize = null` оставляет общую роль размера иконок вкладок из темы. Контекст rail-шаблона
+отдаёт `Placement`, `Variant` и `Rotation`. `BottomPanelCaption` заменяет заголовок по умолчанию,
 `BottomPanelRail` - полосу; оба получают `LierneSidePanelContext`, чей `Items` перечисляет нижние
 инструменты в порядке дока. Состояние закрепления и сворачивания сохраняется вместе с рабочей
 областью, а `ShowBottomPanel` по-прежнему независимо управляет хост-содержимым нижней панели.

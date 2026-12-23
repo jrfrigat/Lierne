@@ -46,8 +46,10 @@ without Flare's base highlight. The host can present its own guide.
 ## Customize document tabs
 
 Supply a single `DocumentHeaderContent` template for the center, left, and right regions.
-The template receives the current document and localized title. It can show a status or category
-from the application alongside the title. The tab keeps its accessible name and controls.
+The template receives the current document, localized title and tab state through `IsActive` and
+`IsPinned`. `IsActive` is true for the selected tab in its dock group, and `IsPinned` matches
+`Document.Pinned`. Lierne rerenders the header when activation or pin state changes, so host styling
+does not need dock CSS selectors. The tab keeps its accessible name and controls.
 
 ```razor
 @using Flare.Components
@@ -56,8 +58,11 @@ from the application alongside the title. The tab keeps its accessible name and 
 
 <LierneShell>
     <DocumentHeaderContent Context="tab">
-        <FlareIconView Value="@FlareIcons.PushPin" />
-        @tab.Title
+        @if (tab.IsPinned)
+        {
+            <FlareIconView Value="@FlareIcons.PushPin" />
+        }
+        <span class="@(tab.IsActive ? "active-document" : null)">@tab.Title</span>
     </DocumentHeaderContent>
 </LierneShell>
 ```
@@ -139,7 +144,13 @@ compact tab strip with the visible bottom tools.
         LierneDockLayout.BottomFullWidth,
         new LiernePanelTabsOptions(TabsPlacement.Bottom),
         new LiernePanelTabsOptions(TabsPlacement.Bottom),
-        new LiernePanelTabsOptions(TabsPlacement.Bottom));
+        new LiernePanelTabsOptions(TabsPlacement.Bottom))
+    {
+        Documents = new LierneDocumentTabsOptions(TabsPlacement.Top, TabsVariant.Outlined)
+        {
+            IconSize = "0.875rem"
+        }
+    };
 }
 
 <LierneShell EnableSidePanels
@@ -155,8 +166,13 @@ tab strip: the tabs along the bottom edge of the pane appear only when the dock 
 `DockOptions` configures each panel independently: `LierneDockLayout` chooses whether the bottom
 dock spans the full width or sits between the side docks, and `LiernePanelTabsOptions` on `Left`,
 `Right` and `Bottom` sets the pinned tab placement (`TabsPlacement`), the visual variants of the
-pinned strip and the collapsed rail (`TabsVariant`), and the label rotation (`TabLabelRotation`).
-The rail context exposes `Placement`, `Variant` and `Rotation` to custom rail templates.
+pinned strip and the collapsed rail (`TabsVariant`), the label rotation (`TabLabelRotation`) and an
+optional `IconSize` for the expanded tool group. The `Documents` property configures every main
+document group, including groups created by splitting the main area, with
+`LierneDocumentTabsOptions.Placement`, `Variant`, `Rotation` and `IconSize`. When `Documents` is
+omitted, main groups keep Flare's top placement, default variant and no label rotation or icon
+override. A null `IconSize` uses the theme's shared tab icon role. The rail context exposes
+`Placement`, `Variant` and `Rotation` to custom rail templates.
 `BottomPanelCaption` replaces the default header and `BottomPanelRail` replaces the default strip;
 both receive a `LierneSidePanelContext` whose `Items` lists the bottom tools in dock order. The pin
 and collapse state is saved with the workspace, and `ShowBottomPanel` keeps controlling the host

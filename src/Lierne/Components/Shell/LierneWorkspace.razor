@@ -183,7 +183,12 @@ else
         }
         @if (document is not null && DocumentHeaderContent is { } template)
         {
-            @template(new LierneDocumentHeaderContext(document, item.Title))
+            var header = new LierneDocumentHeaderContext(document, item.Title)
+            {
+                IsActive = IsDocumentTabActive(item.Key),
+                IsPinned = document.Pinned
+            };
+            @template(header)
         }
         else
         {

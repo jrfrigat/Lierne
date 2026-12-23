@@ -720,6 +720,9 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     private LierneDocumentInstance? TabDocument(string key) =>
         Entry(key)?.Document is { } document ? FindDocument(document.Id) : null;
 
+    private bool IsDocumentTabActive(string key) =>
+        FindItemGroup(_layout, key)?.ActiveKey == key;
+
     private FlareIcon? TabIcon(LierneDocumentInstance? document, PanelPlacement? panel)
     {
         if (document is not null)

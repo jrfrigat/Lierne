@@ -2,6 +2,16 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## Unreleased
+
+### Added
+
+- Configure every main document tab group with `LierneDockOptions.Documents` and `LierneDocumentTabsOptions`: placement, visual variant, label rotation and per-group `IconSize`. Existing `LiernePanelTabsOptions` now also supports `IconSize` for expanded tool groups. `DocumentHeaderContent` receives `IsActive` and `IsPinned`, so a host can render active and pinned styling without dock CSS selectors, and the header updates when either state changes.
+
+### Changed
+
+- Lierne now requires Flare 0.74.0 or later. Update any Flare packages pinned to earlier versions in the host. Flare 0.74.0 adds per-group `DockGroupTabs.IconSize` and dock state tokens.
+
 ## 0.8.5
 
 ### Added
