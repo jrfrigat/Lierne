@@ -4,6 +4,7 @@
 @inherits ErrorBoundaryBase
 @inject ILierneLocalizer Localizer
 @inject ILogger<LierneViewErrorBoundary> Logger
+@inject IEnumerable<ILierneViewErrorReporter> Reporters
 
 @if (CurrentException is null)
 {
@@ -18,6 +19,12 @@ else
             <FlareButton Variant="ButtonVariant.Outlined" Size="FlareSize.Sm" OnClick="Recover">
                 @Localizer.Get(RetryLabel)
             </FlareButton>
+            @if (Reporters.Any())
+            {
+                <FlareButton Variant="ButtonVariant.Tonal" Size="FlareSize.Sm" OnClick="ReportAsync" Disabled="_reporting">
+                    @Localizer.Get(ReportLabel)
+                </FlareButton>
+            }
         </ActionContent>
     </FlareEmptyState>
 }

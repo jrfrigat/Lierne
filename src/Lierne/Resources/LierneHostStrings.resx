@@ -100,6 +100,7 @@
   <data name="viewErrorTitle" xml:space="preserve"><value>This view stopped working</value></data>
   <data name="viewErrorDescription" xml:space="preserve"><value>The view could not be rendered. The rest of the workspace is still available.</value></data>
   <data name="viewErrorRetry" xml:space="preserve"><value>Try again</value></data>
+  <data name="viewErrorReport" xml:space="preserve"><value>Report error</value></data>
   <data name="cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="resetTitle" xml:space="preserve"><value>Settings reset</value></data>
   <data name="resetDescription" xml:space="preserve"><value>Choose which settings sections to return to their defaults. Saved connections, open tabs, query history, snippets, versioning settings, access profiles and the license remain.</value></data>

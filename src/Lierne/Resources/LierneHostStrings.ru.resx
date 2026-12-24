@@ -100,6 +100,7 @@
   <data name="viewErrorTitle" xml:space="preserve"><value>Представление перестало работать</value></data>
   <data name="viewErrorDescription" xml:space="preserve"><value>Не удалось отобразить представление. Остальная рабочая область продолжает работать.</value></data>
   <data name="viewErrorRetry" xml:space="preserve"><value>Повторить</value></data>
+  <data name="viewErrorReport" xml:space="preserve"><value>Сообщить об ошибке</value></data>
   <data name="cancel" xml:space="preserve"><value>Отмена</value></data>
   <data name="resetTitle" xml:space="preserve"><value>Сброс настроек</value></data>
   <data name="resetDescription" xml:space="preserve"><value>Выберите разделы настроек, которые нужно вернуть к значениям по умолчанию. Сохранённые подключения, открытые вкладки, история запросов, сниппеты, настройки версионирования, профили доступа и лицензия останутся.</value></data>
