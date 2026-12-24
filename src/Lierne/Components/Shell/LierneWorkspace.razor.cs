@@ -452,6 +452,11 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
             var entry = model.Entries[item.Key];
             entry.ItemIndex = index;
             var decorated = Decorate(item, entry);
+            if (index < _items.Length && decorated == _items[index])
+            {
+                decorated = _items[index];
+            }
+
             items[index] = decorated;
             if (!itemsChanged && !ReferenceEquals(decorated, _items[index]))
             {
@@ -474,7 +479,8 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
     {
         var preview = entry.Document?.Preview == true;
         var icon = TabIcon(entry.Document, entry.Panel);
-        if (!preview && icon is null)
+        var accent = DocumentAccent(entry.Document);
+        if (!preview && icon is null && accent == item.AccentColor)
         {
             return item;
         }
@@ -483,7 +489,8 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         {
             Icon = icon,
             BadgeDot = preview,
-            BadgeColor = preview ? FlareColor.OnSurfaceVariant : item.BadgeColor
+            BadgeColor = preview ? FlareColor.OnSurfaceVariant : item.BadgeColor,
+            AccentColor = accent
         };
     }
 
@@ -501,7 +508,9 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
         var icon = previous.IconKey == document.IconKey && previous.IconColor == document.IconColor
             ? item.Icon
             : TabIcon(document, null);
-        if (title != item.Title || icon != item.Icon || document.Preview != item.BadgeDot)
+        var accent = DocumentAccent(document);
+        if (title != item.Title || icon != item.Icon || document.Preview != item.BadgeDot ||
+            accent != item.AccentColor)
         {
             var items = (DockItem[])_items.Clone();
             items[entry.ItemIndex] = item with
@@ -509,7 +518,8 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
                 Title = title,
                 Icon = icon,
                 BadgeDot = document.Preview,
-                BadgeColor = document.Preview ? FlareColor.OnSurfaceVariant : default
+                BadgeColor = document.Preview ? FlareColor.OnSurfaceVariant : default,
+                AccentColor = accent
             };
             _items = items;
         }
@@ -733,6 +743,9 @@ public partial class LierneWorkspace : IDisposable, IAsyncDisposable
 
         return panel is not null ? Icons.Resolve(FindToolDescriptor(panel.Panel)?.IconKey) : null;
     }
+
+    private static FlareColor DocumentAccent(LierneDocumentInstance? document) =>
+        document?.StatusIconColor is { } color ? FlareColor.Custom(color) : default;
 
     private string? FindDocumentIconKey(DocumentTypeId type) => Catalog.DocumentFor(type)?.IconKey;
 
