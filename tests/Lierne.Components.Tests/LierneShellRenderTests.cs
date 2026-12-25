@@ -1048,8 +1048,23 @@ public sealed class LierneShellRenderTests
             var original = Assert.Single(items, item => item.Key == key);
 
             Assert.True(documents.SetStatusIcon(document.Id, "connected", "#abcdef").Success);
+            Assert.Same(layout, workspace.Layout);
+            Assert.Equal(items.Select(item => item.Key), workspace.Items.Select(item => item.Key));
+            var accented = Assert.Single(workspace.Items, item => item.Key == key);
+            Assert.NotSame(original, accented);
+            Assert.Equal(FlareColor.Custom("#abcdef"), accented.AccentColor);
+            for (var index = 0; index < items.Count; index++)
+            {
+                if (items[index].Key != key)
+                {
+                    Assert.Same(items[index], workspace.Items[index]);
+                }
+            }
+
+            var accentedItems = workspace.Items;
             Assert.True(documents.SetPinned(second.Id, true).Success);
-            Assert.Same(items, workspace.Items);
+            Assert.Same(accentedItems, workspace.Items);
+            Assert.Same(layout, workspace.Layout);
 
             Assert.True(documents.SetTitle(document.Id, StringKey.Literal("Updated tab")).Success);
             Assert.True(documents.SetIcon(document.Id, "connected", "#abcdef").Success);
@@ -1058,12 +1073,13 @@ public sealed class LierneShellRenderTests
             var updated = Assert.Single(workspace.Items, item => item.Key == key);
             Assert.Equal("Updated tab", updated.Title);
             Assert.NotNull(updated.Icon);
+            Assert.Equal(FlareColor.Custom("#abcdef"), updated.AccentColor);
             Assert.NotEqual(updated.Title, original.Title);
-            for (var index = 0; index < items.Count; index++)
+            for (var index = 0; index < accentedItems.Count; index++)
             {
-                if (items[index].Key != key)
+                if (accentedItems[index].Key != key)
                 {
-                    Assert.Same(items[index], workspace.Items[index]);
+                    Assert.Same(accentedItems[index], workspace.Items[index]);
                 }
             }
         });
