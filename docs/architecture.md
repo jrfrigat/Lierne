@@ -355,7 +355,9 @@ dirty только для записанной версии. Состояние 
 `FlareSelect` для выбора, `FlareNumericField` для целых, `FlareCheckbox` с внешней подписью для
 Boolean, `FlareTextField` для текста. Встроенный документ параметров (`LierneOptionsDocument` из
 `LierneHostPlugin`) оборачивает её в документ. Значения читаются и пишутся через
-`ISettingsStore`, ошибка валидации показывается в странице.
+`ISettingsStore`, ошибка валидации показывается в странице. `LierneSettingsHost` растягивает
+страницу на всю высоту области содержимого настроек (`FlexGrow`, `FlexBasis`, `MinHeight`),
+поэтому растущий корень страницы занимает оставшееся место.
 `SettingsPageDescriptor.Component` остаётся escape hatch для сложных страниц (например, редактор
 горячих клавиш). Scoped-хранилище предоставляет синхронный доступ к уже загруженным значениям.
 При наличии `ILierneStateStorage` оболочка автоматически загружает и сохраняет переопределения.
@@ -512,14 +514,18 @@ resourceManager))`. Строки живут в embedded `.resx`: нейтрал�
   перегруппировывает открытые документы, `Reorder` и перетаскивание вкладок задают порядок
   документов, а перенос вкладки через границу закреплённых отклоняется согласно размещению;
   `LierneDockLayoutAdapter` перестраивает порядок main-групп, сохраняя их split-структуру;
-  средний клик по закрываемой вкладке дока закрывает её через Flare 0.73.7;
+  средний клик по закрываемой вкладке дока закрывает её через Flare 0.74.0;
 - `LierneDocumentHost` показывает выбранный view документа через `FlareTabs` или сам документ,
   если views не объявлены; объявленный `DocumentDescriptor.ViewLayout` заменяет одну полосу
   группами вкладок и split'ами `FlareSplitPane` с прозрачным разделителем и сохранённой долей.
   Группы и панели заполняют высоту документа (`FillHeight` и обёртки `FlareStack`), поэтому
   редактор и таблицы получают definite height. Шаблон вкладки workspace учитывает
   `DocumentHeaderContent` хоста и передаёт в него `IsActive` выбранной вкладки своей dock-группы и
-  `IsPinned`, а preview и pin отмечаются маркерами состояния.
+  `IsPinned`, а preview и pin отмечаются маркерами состояния. `StatusIconColor` документа
+  передаётся в `DockItem.AccentColor` и рисует акцентную полосу активной вкладки. Сбой
+  представления удерживает `LierneViewErrorBoundary`; при зарегистрированных
+  `ILierneViewErrorReporter` он показывает кнопку отчёта, передаёт исключение каждому репортёру,
+  логирует ошибку отдельного репортёра и не останавливает остальные.
 
 `LierneCommandBar` проецирует `CommandPlacementDescriptor` на меню, риббон и тулбар.
 `LierneCommandMenuItem`, `LierneCommandButton` и `LierneCommandToolbarButton` читают
@@ -544,7 +550,7 @@ Design 3). `AddLierneComponents()` регистрирует резолвер, с
 от Flare.
 
 Generic docking входит в сборку `Flare.Components.IDE` с версии 0.61.0, где появился
-`FlareDockWorkspace`. `Directory.Packages.props` фиксирует версию 0.73.7. Локальная сборка
+`FlareDockWorkspace`. `Directory.Packages.props` фиксирует версию 0.74.0. Локальная сборка
 против sibling checkout Flare включается через `UseLocalFlare`.
 
 ### 4.6 Сохранение состояния

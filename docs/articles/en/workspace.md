@@ -9,7 +9,7 @@ item, or a component for a supported slot.
 
 The workspace maps documents and tool windows to `FlareDockWorkspace`. Users can move tabs, split
 groups, reorder and resize them; Lierne accepts the change and updates the document and panel
-services. Lierne requires Flare 0.73.7 or later; a middle click closes a closable dock tab.
+services. Lierne requires Flare 0.74.0 or later; a middle click closes a closable dock tab.
 
 ## Compose the shell
 
@@ -69,6 +69,22 @@ does not need dock CSS selectors. The tab keeps its accessible name and controls
 
 Lierne uses the same template in the workspace tab header for the center, left and right docks.
 The tab keeps its accessible name and close control.
+
+Set a document's `StatusIconColor` with `ILierneDocumentService.SetStatusIcon` to show it as the
+accent stripe of the document's active dock tab: Lierne passes the color to `DockItem.AccentColor`
+and rebuilds only the dock items whose presentation changed.
+
+## Report document view failures
+
+A failing document view stays inside its panel with a retry action. Register one or more
+`ILierneViewErrorReporter` services to let the user send the exception from the error boundary:
+the boundary shows a **Report error** button that awaits every reporter with the exception. A
+reporter that throws is logged and does not stop the others, and the button is disabled while a
+report is in progress.
+
+```csharp
+services.AddScoped<ILierneViewErrorReporter, TelemetryErrorReporter>();
+```
 
 ## Customize the tab context menu
 

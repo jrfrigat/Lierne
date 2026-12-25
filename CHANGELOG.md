@@ -2,15 +2,18 @@
 
 [Русский](CHANGELOG.ru.md)
 
-## Unreleased
+## 0.8.6
 
 ### Added
 
 - Configure every main document tab group with `LierneDockOptions.Documents` and `LierneDocumentTabsOptions`: placement, visual variant, label rotation and per-group `IconSize`. Existing `LiernePanelTabsOptions` now also supports `IconSize` for expanded tool groups. `DocumentHeaderContent` receives `IsActive` and `IsPinned`, so a host can render active and pinned styling without dock CSS selectors, and the header updates when either state changes.
+- Report a document view failure to the host with `ILierneViewErrorReporter`. Register one or more reporters and the shell error boundary shows a Report error button beside Try again; it passes the exception to every reporter, logs a reporter that throws without stopping the others, and stays disabled while a report is in progress.
+- A document's `StatusIconColor` now draws the accent stripe of its active dock tab through `DockItem.AccentColor`, and the workspace updates only the dock items whose presentation changed.
 
 ### Changed
 
-- Lierne now requires Flare 0.74.0 or later. Update any Flare packages pinned to earlier versions in the host. Flare 0.74.0 adds per-group `DockGroupTabs.IconSize` and dock state tokens.
+- Settings pages in `LierneSettingsHost` fill the settings content area, so a page whose root grows uses the remaining document height instead of stopping at its content.
+- Lierne now requires Flare 0.74.0 or later. Update any Flare packages pinned to earlier versions in the host. Flare 0.74.0 adds `DockGroupTabs.IconSize`, dock state tokens (`DockTokens.CaptionBg`, `CaptionColor`, `CaptionActiveBg`, `CaptionActiveColor`, `OverlayBg`, `OverlayShadow`), `DockItem.AccentColor` with `DockTokens.TabAccentSize`, `SettingsTokens` and a full-height settings content column, `FlareColorPicker` `FullWidth`/`Typo`/`Mono`/`HideLabel`, `FlarePropertyGrid` `Size`/`NameColumnWidth` with `PropGridTokens`, `FlareTreeView.Size` and `FlareList.Size`, typed DataGrid columns (`FlareTypedColumn`, `DataGridColumn.ValueAccessor`, `DataGridColumnValue.For`) with a typed quick filter, a scroll-driven virtual DataGrid window sized from the theme row height, and a separate `Flare.Components.LikeC4` package; it also makes `TabsTokens.PanelPaddingBlock` themeable, moves tree and list rows to the full BodyLarge role, keeps explicit `FlareTreeItem` icon colors, applies `Class` and `Style` on `FlarePropertyGrid` and its items, re-renders `FlareColorPicker` when visual parameters change, ignores presses on interactive controls when starting a drag, and fixes composite `FlareColumn` sort and filter rules. Across 0.73.8-0.74.0, Flare also adds `DialogTokens.ContentActionsGap` and aligns menu item leading slots for checks, icons and submenus.
 
 ## 0.8.5
 

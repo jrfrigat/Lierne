@@ -2,15 +2,18 @@
 
 [English](CHANGELOG.md)
 
-## Unreleased
+## 0.8.6
 
 ### Добавлено
 
 - Настраивайте каждую основную группу вкладок документов через `LierneDockOptions.Documents` и `LierneDocumentTabsOptions`: размещение, визуальный вариант, поворот подписей и per-group `IconSize`. Существующий `LiernePanelTabsOptions` теперь также поддерживает `IconSize` для раскрытых групп инструментов. Шаблон `DocumentHeaderContent` получает `IsActive` и `IsPinned`, поэтому хост может оформлять активные и закреплённые вкладки без CSS-селекторов дока; заголовок обновляется при изменении обоих состояний.
+- Сообщайте хосту о сбое представления документа через `ILierneViewErrorReporter`. Зарегистрируйте один или несколько репортёров - и граница ошибок оболочки покажет рядом с «Повторить» кнопку «Сообщить об ошибке»: она передаёт исключение каждому репортёру, логирует ошибку отдельного репортёра и не останавливает остальные, а пока отчёт выполняется, кнопка отключена.
+- `StatusIconColor` документа теперь рисует акцентную полосу его активной вкладки дока через `DockItem.AccentColor`, а рабочая область обновляет только те элементы дока, чьё оформление изменилось.
 
 ### Изменено
 
-- Lierne теперь требует Flare 0.74.0 или выше. Обновите пакеты Flare, если в приложении закреплены более ранние версии. Flare 0.74.0 добавляет per-group `DockGroupTabs.IconSize` и токены состояний дока.
+- Страницы настроек в `LierneSettingsHost` заполняют область содержимого настроек, поэтому страница с растущим корнем использует оставшуюся высоту документа, а не обрывается по содержимому.
+- Lierne теперь требует Flare 0.74.0 или выше. Обновите пакеты Flare, если в приложении закреплены более ранние версии. Flare 0.74.0 добавляет `DockGroupTabs.IconSize`, токены состояний дока (`DockTokens.CaptionBg`, `CaptionColor`, `CaptionActiveBg`, `CaptionActiveColor`, `OverlayBg`, `OverlayShadow`), `DockItem.AccentColor` с `DockTokens.TabAccentSize`, `SettingsTokens` и full-height flex-колонку содержимого настроек, `FlareColorPicker` `FullWidth`/`Typo`/`Mono`/`HideLabel`, `FlarePropertyGrid` `Size`/`NameColumnWidth` с `PropGridTokens`, `FlareTreeView.Size` и `FlareList.Size`, типизированные колонки DataGrid (`FlareTypedColumn`, `DataGridColumn.ValueAccessor`, `DataGridColumnValue.For`) с типизированным быстрым фильтром, прокручиваемое виртуальное окно DataGrid с высотой строки из темы и отдельный пакет `Flare.Components.LikeC4`; а также делает `TabsTokens.PanelPaddingBlock` настраиваемым, переводит строки дерева и списка на полную роль BodyLarge, сохраняет явные цвета иконок `FlareTreeItem`, применяет `Class` и `Style` у `FlarePropertyGrid` и его элементов, перерисовывает `FlareColorPicker` при изменении визуальных параметров, игнорирует нажатия на интерактивные контролы при старте перетаскивания и исправляет сортировку и фильтры полей составной `FlareColumn`. В версиях от 0.73.8 до 0.74.0 Flare также добавляет `DialogTokens.ContentActionsGap` и выравнивает ведущие слоты пунктов меню для отметок, иконок и подменю.
 
 ## 0.8.5
 

@@ -69,7 +69,7 @@ public sealed class WelcomePlugin : ILiernePlugin
 | Strings or a settings import/export section | `AddStrings` or `AddSettingsTransfer` |
 | Settings reset section | `AddSettingsResetSection` with a `SettingsResetSectionDescriptor` |
 
-Each page of declarative settings participates in settings transfer automatically. Register a transfer section for preferences stored outside the Lierne settings store. For asynchronous storage, set the descriptor's ExportAsync and ImportAsync callbacks. The import page previews sections before applying the user's selection.
+Each page of declarative settings participates in settings transfer automatically. Register a transfer section for preferences stored outside the Lierne settings store. For asynchronous storage, set the descriptor's ExportAsync and ImportAsync callbacks. The import page previews sections before applying the user's selection. Each settings page fills the settings content area in the shell, so a page whose root grows, such as a flex column or grid, uses the remaining document height.
 
 The Settings Reset page (`lattice.settings.reset`) lets the user choose sections and confirm the reset. The built-in sections restore declared plugin settings, command shortcuts and tool window visibility to their defaults. Contribute a section with `AddSettingsResetSection`: the plugin owns its reset callback, and `ISettingsResetService` runs the selected sections in order and stops at the first failure.
 
