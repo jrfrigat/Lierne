@@ -9,7 +9,7 @@ item, or a component for a supported slot.
 
 The workspace maps documents and tool windows to `FlareDockWorkspace`. Users can move tabs, split
 groups, reorder and resize them; Lierne accepts the change and updates the document and panel
-services. Lierne requires Flare 0.74.0 or later; a middle click closes a closable dock tab.
+services. Lierne requires Flare 0.74.1 or later; a middle click closes a closable dock tab.
 
 ## Compose the shell
 
