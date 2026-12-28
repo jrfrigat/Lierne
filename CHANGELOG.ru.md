@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md)
 
+## 0.8.7
+
+### Изменено
+
+- Lierne теперь требует Flare 0.75.0 или выше. Обновите пакеты Flare, если в приложении закреплены более ранние версии. Flare 0.75.0 добавляет опциональный пакет `Flare.Components.Canvas` с `FlareCanvasDataGrid`, возвращает измеряемое прокручиваемое окно строк `FlareDataGrid` на общий движок `FlareVirtualizer<TItem>` с новым `IVirtualWindowJsService`, добавляет редактирование отдельных ячеек `FlareDataGrid` (`DataGridEditMode.Cell`, `DataGridCellEdit<TItem>`, `OnCellSaved`/`OnCellCancelled`, `OnCellClick`), добавляет `VirtualizationMode` с `VirtualMode` в `FlareDataGrid`, `FlareList`, `FlareDataTree`, `FlareOptionList` (`FlareSelect`, `FlareMultiSelect`, `FlareCombobox`) и `FlareKanban` и исправляет виртуальное окно для потоковых строк, изменения ширины колонок и больших `OverscanCount`. В нём же ломающие изменения: из `IDataGridJsService` удалены `InitVirtualWindowAsync`, `UpdateVirtualWindowItemSizeAsync` и `DisposeVirtualWindowAsync` (используйте `IVirtualWindowJsService`), `DataGridVirtualizationMode` заменён на `VirtualizationMode`, а параметры виртуализации переименованы (`FlareOptionList.Virtualize` в `Virtual`, `VirtualizeThreshold` в `VirtualThreshold`, `FlareKanban.VirtualItemSize` и `FlareDataGrid.VirtualItemSize` в `ItemSize`, `DataGridConfigResolver.ResolveVirtualItemSize` в `ResolveItemSize`). В версиях 0.74.2–0.74.3 Flare исправил измеряемое окно DataGrid для строк разной высоты, а затем вернул простое клиентское кэширование `FlareDataGrid` на `Virtualize` Blazor, прежде чем 0.75.0 восстановил измеряемое окно.
+
 ## 0.8.6
 
 ### Добавлено

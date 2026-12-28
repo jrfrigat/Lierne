@@ -2,6 +2,12 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.8.7
+
+### Changed
+
+- Lierne now requires Flare 0.75.0 or later. Update any Flare packages pinned to earlier versions in the host. Flare 0.75.0 adds the optional `Flare.Components.Canvas` package with `FlareCanvasDataGrid`, restores the measured scroll-driven row window of `FlareDataGrid` on the shared `FlareVirtualizer<TItem>` engine with the new `IVirtualWindowJsService`, adds single-cell editing to `FlareDataGrid` (`DataGridEditMode.Cell`, `DataGridCellEdit<TItem>`, `OnCellSaved`/`OnCellCancelled`, `OnCellClick`), adds `VirtualizationMode` with `VirtualMode` to `FlareDataGrid`, `FlareList`, `FlareDataTree`, `FlareOptionList` (`FlareSelect`, `FlareMultiSelect`, `FlareCombobox`) and `FlareKanban`, and fixes the virtual window for streamed rows, resized columns and large `OverscanCount`. It also makes breaking changes: `IDataGridJsService` loses `InitVirtualWindowAsync`, `UpdateVirtualWindowItemSizeAsync` and `DisposeVirtualWindowAsync` (use `IVirtualWindowJsService`), `DataGridVirtualizationMode` is replaced by `VirtualizationMode`, and virtualization parameters are renamed (`FlareOptionList.Virtualize` to `Virtual`, `VirtualizeThreshold` to `VirtualThreshold`, `FlareKanban.VirtualItemSize` and `FlareDataGrid.VirtualItemSize` to `ItemSize`, `DataGridConfigResolver.ResolveVirtualItemSize` to `ResolveItemSize`). Across 0.74.2-0.74.3, Flare fixed the measured DataGrid window for rows of different heights and then returned simple client-side `FlareDataGrid` virtualization to Blazor `Virtualize` before 0.75.0 restored the measured window.
+
 ## 0.8.6
 
 ### Added
